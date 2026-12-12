@@ -87,6 +87,34 @@
     "armB_fore"
    ],
    "to": "legA_thigh"
+  },
+  {
+   "dir": "up",
+   "frame": 2,
+   "note": "back walk 3: the left edge of the right-hand fist (knuckles beside the hip) is fist, not thigh",
+   "polygon": [
+    [
+     609,
+     548
+    ],
+    [
+     632,
+     546
+    ],
+    [
+     632,
+     616
+    ],
+    [
+     609,
+     616
+    ]
+   ],
+   "from": [
+    "legB_thigh",
+    "legA_thigh"
+   ],
+   "to": "armB_hand"
   }
  ]
 }
