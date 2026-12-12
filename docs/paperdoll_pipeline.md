@@ -22,6 +22,12 @@ A recipe lists the parts a garment covers and how its edges are cut: waistband h
 
 Outputs: `build/items/<name>/<dir>_mask.png` and `<dir>_overlay.png` (5 frames of 1024, aligned to the body), plus `walk.gif` to review on a phone.
 
+Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sleeves`, `hem`, `seams`, `cuff_at_pinch`, `keep_lines`, plus colour, shade, outline. Cloth is shaded from the body's light, with the body's drawn lines and the briefs smoothed out so anatomy doesn't show through. Items so far: trousers, gloves, tunic.
+
+## In the game
+
+`tools/game_items.py trousers:9.9 tunic:10.0 gloves:11.2` writes built items into the art-pass game as `ITEM_DEFS.pd_<name>` (the number is the draw layer). The debug menu's "Recipe gear" button wears them in place of the equipped torso and legs art.
+
 ## 3. Checks (`tests/`)
 
 - `check_garment.py <name>` fails if briefs show, skin is enclosed by cloth, or cloth covers a hand or forearm, and saves close-ups of each failure.

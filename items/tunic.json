@@ -1,0 +1,44 @@
+{
+  "name": "tunic",
+  "slot": "torso",
+  "layer": 10.0,
+  "covers": [
+    "chest",
+    "belly",
+    "pelvis",
+    "armA_upper",
+    "armB_upper",
+    "legA_thigh",
+    "legB_thigh"
+  ],
+  "sleeves": {
+    "at": 0.55,
+    "bow": 6
+  },
+  "hem": {
+    "below_briefs_top": {
+      "side": 112,
+      "front": 92
+    },
+    "bow": 10
+  },
+  "seams": {
+    "sleeves": [
+      "armA_upper",
+      "armB_upper"
+    ],
+    "body": [
+      "chest",
+      "belly",
+      "pelvis"
+    ]
+  },
+  "bulge": {
+    "side": 1,
+    "front": 1
+  },
+  "colour": "#8a3b32",
+  "shade": 0.55,
+  "outline": 3,
+  "crotch_bridge": 40
+}

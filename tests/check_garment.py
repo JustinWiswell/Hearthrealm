@@ -44,11 +44,11 @@ for d in ('right', 'left', 'down', 'up'):
         ink = np.asarray(Image.open(os.path.join(MAPS, f'{d}_ink.png')))[:, sl] > 0
         enclosed = nd.binary_fill_holes(m) & ~m & (L > 0) & ~np.isin(L, ARMS)
         found['gaps'] = enclosed
-        worn_on_arms = any(c.startswith('arm') for c in recipe['covers'])
+        worn_on_arms = any(c.endswith(('_fore', '_hand')) for c in recipe['covers'])
         if not worn_on_arms:                          # gloves and bracers are meant to be on the arms
             found['hands'] = m & np.isin(L, ARMS) & ~nd.binary_dilation(ink, iterations=2)   # skin, not the outline
         # everything the recipe says it covers is covered (cuffs and the waistband are cut on purpose)
-        if not recipe.get('cuffs') and not recipe.get('waist'):
+        if not any(recipe.get(k) for k in ('cuffs', 'waist', 'hem', 'sleeves')):
             want = np.isin(L, [PARTS[c] for c in recipe['covers'] if not c.endswith('_fore') or not recipe.get('cuff_at_pinch')])
             if recipe.get('cuff_at_pinch'):               # the fist must be covered up to the cuff's curved edge
                 from garment import pinch_cut
