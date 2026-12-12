@@ -1,0 +1,93 @@
+# Hearthrealm — Walk Cycle Spec
+
+Reference for the player character's walk and idle animation on the **1024 paper-doll master (V1)**, the primary body in the game. Use it when painting gear, generating art, or wiring animation code.
+
+## At a glance
+
+| | |
+|---|---|
+| Frames per direction | 5: `walk_01`–`walk_04`, then `idle_05` |
+| Frame size | 1024 × 1024 px, transparent PNG |
+| Sheet layout | One horizontal strip per direction, 5120 × 1024, frames left to right |
+| Walk playback | Frames 1–4, looping, **6 fps** (≈167 ms per frame, ≈0.67 s per loop) |
+| Idle playback | Frame 5 only, held (1 fps loop) |
+| Directions | `right`, `down`, `up`, `left` |
+| Left | Pixel-exact horizontal mirror of right. The game draws right flipped; never author left separately |
+| Anchor (feet) | **(512, 988)** in every frame, every direction |
+| Figure height | ≈928 px in side views, ≈896 px in front/back views |
+| Legacy grid | Exactly 4× the old 256 grid (anchor 128,248), so 256-grid coordinates × 4 = 1024 coordinates |
+
+## Frame by frame (side view, facing right)
+
+Descriptions come from the joint landmarks in the appendix. "A" and "B" are the landmark set's labels for the two arms and two legs.
+
+| Frame | Legs | Arms |
+|---|---|---|
+| `walk_01` | Widest stride: leg B reaches forward, leg A trails behind, both feet near the ground | Opposite swing: arm B forward with the fist out front, arm A back |
+| `walk_02` | Legs come together under the hips. Leg B stands; leg A's foot lifts up behind it | Both arms close to the body |
+| `walk_03` | Leg A planted; leg B's knee lifts forward with the foot off the ground | Arm B swings forward again, arm A back |
+| `walk_04` | Leg B planted forward; leg A pushes off behind, heel up | Arms mid-swing |
+| `idle_05` | Standing, feet together and flat | Arms hanging at the sides, slight bend at the elbow |
+
+Front and back views keep the head and torso fixed (head 516,104 to 516,232) and show the walk through the legs and arms: alternating knee lift and small arm swings around the idle pose.
+
+## Rules for anything drawn on top
+
+These come from the master's production rules (`docs/EQUIPMENT_WORKFLOW.md`) and our working rules.
+
+- **The base body is locked.** Don't change its pose, silhouette, face, skin, hands, feet, stride or the 6 fps timing.
+- **Gear is a separate transparent layer** at the same 1024 frame size, lined up pixel for pixel with the base frame it sits on. Never scale, warp or re-pose the base to fit gear.
+- **Frame-based sprites only.** No arm rig, rotations or skeletal animation in the game.
+- **Watch arm occlusion.** Swinging forearms and fists pass in front of the hips in `walk_02`–`walk_04`; gear must leave the hands and forearms showing where they're in front.
+- **Order of work:** get the equipped idle approved first, then each walk frame, then check the actual loop before exporting.
+- **Generated art is reference only** until it's been aligned to these frames and checked against the base.
+
+## How the game uses it
+
+- Sprite set `base`: `frameW 1024, frameH 1024, cols 5, anchor [512,988]`, animations `walk {frames [0,1,2,3], fps 6, loop}` and `idle {frames [4], fps 1, loop}`.
+- Gear is drawn as layered overlays on the same frame index. For example, trousers come in two layers: a waist layer under the tunic (layer 9.9) and the main trouser layer over it (layer 10.3).
+- Gear built on the older 256 grid is scaled up 4× automatically, but anything new should be built at 1024.
+
+## Files
+
+| What | Where |
+|---|---|
+| Base sheets | `character/<dir>/<dir>_5frame_1024.png` in `Hearthrealm_1024_PaperDoll_Master_V1` |
+| Single frames | `character/<dir>/walk_01.png` … `idle_05.png` |
+| Blank gear canvases | `equipment/blank_overlays/` |
+| Original 512 strips (fallback only) | `source_512/` |
+| Approved trouser shapes | `legs_1024/` in `Hearthrealm_Gear_Silhouette_Kit.zip` |
+
+## Appendix — joint landmarks (1024 coordinates)
+
+Each entry is a list of points along the limb, top to bottom:
+
+- `head`: crown, chin
+- `torso`: neck base, hips
+- `aA` / `aB`: shoulder, elbow, wrist
+- `lA` / `lB`: hip, knee, ankle, toe
+
+Left is the mirror of right: use `x' = 1023 − x`.
+
+```
+# right
+walk_01: head 560,96 544,224; torso 532,248 496,528; aA 456,296 384,440 376,572; aB 536,320 584,448 680,488; lA 480,560 400,752 288,880 392,960; lB 544,560 608,768 652,920 800,872
+walk_02: head 588,96 584,228; torso 560,248 548,520; aA 516,324 492,448 556,572; aB 616,316 628,448 644,528; lA 568,568 600,728 424,820 472,904; lB 580,560 528,748 504,900 600,968
+walk_03: head 584,96 580,224; torso 556,248 540,520; aA 488,332 408,432 376,544; aB 580,340 600,448 716,504; lA 520,560 440,736 392,928 448,976; lB 584,560 676,708 544,828 628,892
+walk_04: head 584,96 580,224; torso 544,248 528,520; aA 480,332 428,448 428,560; aB 580,340 592,460 700,520; lA 528,568 488,728 352,800 368,944; lB 560,560 600,760 580,928 712,960
+idle_05: head 548,96 544,224; torso 512,248 504,520; aA 460,332 436,464 460,600; aB 560,340 608,460 616,564; lA 472,560 456,744 464,928 592,968; lB 536,560 528,744 528,928 632,960
+
+# down
+walk_01: head 516,104 516,232; torso 516,256 516,520; aA 384,328 360,448 428,500; aB 632,328 660,448 664,568; lA 464,560 448,720 448,880 456,928; lB 556,560 564,744 556,912 544,980
+walk_02: head 516,104 516,232; torso 516,256 516,520; aA 384,328 352,448 408,592; aB 632,328 656,448 664,592; lA 464,560 456,728 436,880 436,928; lB 564,560 556,728 556,920 564,976
+walk_03: head 516,104 516,232; torso 516,256 516,520; aA 384,328 360,448 356,568; aB 636,328 664,448 632,504; lA 464,560 464,740 464,888 456,980; lB 564,560 564,728 564,880 564,928
+walk_04: head 516,104 516,232; torso 516,256 516,520; aA 388,328 360,448 388,580; aB 632,328 660,448 672,580; lA 464,560 448,740 448,912 448,976; lB 556,560 564,728 544,860 544,904
+idle_05: head 516,104 516,232; torso 516,256 516,520; aA 392,328 360,448 396,600; aB 628,328 656,448 676,600; lA 464,560 464,740 464,928 456,976; lB 572,560 572,740 572,928 580,976
+
+# up
+walk_01: head 516,104 516,232; torso 516,256 516,520; aA 388,328 368,448 388,560; aB 640,328 632,448 672,560; lA 464,560 448,728 448,860 448,896; lB 556,560 556,740 544,928 544,976
+walk_02: head 516,104 516,232; torso 516,256 516,520; aA 388,328 364,448 396,592; aB 632,328 656,448 676,592; lA 464,560 448,728 436,860 428,900; lB 564,560 564,740 564,928 564,976
+walk_03: head 516,104 516,232; torso 516,256 516,520; aA 376,328 376,448 408,500; aB 632,328 656,448 664,560; lA 464,560 464,740 464,920 464,976; lB 564,560 564,728 552,860 552,896
+walk_04: head 516,104 516,232; torso 516,256 516,520; aA 384,328 360,448 396,568; aB 632,328 656,448 664,568; lA 464,560 448,740 448,860 448,900; lB 556,560 564,740 556,928 556,976
+idle_05: head 516,104 516,232; torso 516,256 516,520; aA 392,328 364,448 396,600; aB 628,328 656,448 676,600; lA 464,560 464,740 464,928 456,976; lB 572,560 572,740 572,928 580,976
+```

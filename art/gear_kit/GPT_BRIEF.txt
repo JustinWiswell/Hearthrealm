@@ -1,0 +1,45 @@
+HEARTHREALM — PAINT A GEAR PIECE INTO ITS SILHOUETTE
+
+Attach two files for the piece and direction you are painting:
+  to_paint/<piece>_<direction>_5x1.png   (the flat grey shape to paint)
+  guides/<piece>_<direction>_5x1_guide.png   (the same shape on the faded body, for reference)
+
+Then paste this, filling in the two lines in [brackets]:
+
+------------------------------------------------------------------
+I am attaching a sprite strip of a gear piece for my pixel-art RPG
+character, and a guide showing where it sits on the body.
+
+The strip is exactly 1280 x 256: five 256 x 256 frames in the order
+walk1, walk2, walk3, walk4, idle. The flat grey areas are the exact
+shape of the gear in each frame. Everything else is solid #FF00FF.
+
+Paint the grey areas as: [e.g. worn brown leather boots with a
+turned-down cuff and iron buckles].
+Direction this strip faces: [right / left / toward the viewer /
+away from the viewer].
+
+RULES
+1. Paint ONLY inside the grey areas. Keep any dark grey lines inside
+   them as outlines (they mark where the arms are).
+   Paint ONLY inside the grey areas. Do not change a single pixel
+   outside them. Do not grow, shrink, move or reshape any area.
+2. Every frame is the same item; keep colours, details and lighting
+   identical frame to frame so it does not flicker when animated.
+3. Light comes from the upper left. Dark outline on the outer edge
+   of each shape, matching a chunky hand-painted pixel-art style.
+4. Background stays solid #FF00FF. No shadows, glow or texture on it.
+5. Hard pixel edges. No blur, no anti-aliasing, no semi-transparent
+   pixels.
+6. Keep the canvas exactly 1280 x 256. Do not crop, pad or rescale.
+
+Return one PNG strip, 1280 x 256, on #FF00FF.
+------------------------------------------------------------------
+
+TIPS
+- Paint one direction first (right is a good start), check it, then
+  do the others with the same description so they match.
+- Left is a mirror of right. If the item has no lettering or
+  one-sided detail, you only need right; I can mirror it.
+- If it drifts outside the shapes, that is fine: I clip everything
+  back to the exact silhouette when it comes in.

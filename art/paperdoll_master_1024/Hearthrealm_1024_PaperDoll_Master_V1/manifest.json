@@ -1,0 +1,295 @@
+{
+  "project": "Hearthrealm",
+  "asset": "Bald paper-doll character master",
+  "version": "1024_Master_V1",
+  "frame_size": [
+    1024,
+    1024
+  ],
+  "fps": 6,
+  "order": [
+    "walk_01",
+    "walk_02",
+    "walk_03",
+    "walk_04",
+    "idle_05"
+  ],
+  "directions": [
+    "right",
+    "left",
+    "up",
+    "down"
+  ],
+  "left": "horizontal flip of locked right V4, individual frames",
+  "right_source": "locked Heel Plant V4",
+  "up_down_source": "approved 1024 structural validation frames",
+  "512_structural_fallback": "preserved as original separate strips",
+  "equipment_policy": "Equipment must be painted on aligned empty layers above the base. Do not modify base images. Split far gear/body/near gear as needed for occlusion. No arm rig or rotations authorized.",
+  "status": "Bald master packaged; no garment approved; original 512 fallbacks preserved",
+  "quality_checks": {
+    "right": {
+      "frames": [
+        {
+          "frame": "walk_01",
+          "bbox": [
+            242,
+            64,
+            780,
+            990
+          ],
+          "alpha_levels": 33,
+          "has_transparency": true,
+          "occupied_pixels": 189042
+        },
+        {
+          "frame": "walk_02",
+          "bbox": [
+            352,
+            64,
+            668,
+            990
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 143400
+        },
+        {
+          "frame": "walk_03",
+          "bbox": [
+            280,
+            64,
+            744,
+            990
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 180112
+        },
+        {
+          "frame": "walk_04",
+          "bbox": [
+            286,
+            64,
+            724,
+            990
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 168186
+        },
+        {
+          "frame": "idle_05",
+          "bbox": [
+            380,
+            64,
+            644,
+            990
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 150968
+        }
+      ],
+      "strip_sha256": "afaab90c822c858f2592ce4abd0a0f81ecc51649a53d76cf7b69583af8500ef8",
+      "source": "/mnt/data/Hearthrealm_Right1024_HeelPlant_V4_Review/right_5frame_1024.png"
+    },
+    "left": {
+      "frames": [
+        {
+          "frame": "walk_01",
+          "bbox": [
+            244,
+            64,
+            782,
+            990
+          ],
+          "alpha_levels": 33,
+          "has_transparency": true,
+          "occupied_pixels": 189042
+        },
+        {
+          "frame": "walk_02",
+          "bbox": [
+            356,
+            64,
+            672,
+            990
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 143400
+        },
+        {
+          "frame": "walk_03",
+          "bbox": [
+            280,
+            64,
+            744,
+            990
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 180112
+        },
+        {
+          "frame": "walk_04",
+          "bbox": [
+            300,
+            64,
+            738,
+            990
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 168186
+        },
+        {
+          "frame": "idle_05",
+          "bbox": [
+            380,
+            64,
+            644,
+            990
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 150968
+        }
+      ],
+      "strip_sha256": "0bdaef610755db5dda591c4368d402c0a851f22c963973e41fdd920c6ee9a402",
+      "source": "mirrored right V4"
+    },
+    "up": {
+      "frames": [
+        {
+          "frame": "walk_01",
+          "bbox": [
+            324,
+            96,
+            696,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 185568
+        },
+        {
+          "frame": "walk_02",
+          "bbox": [
+            320,
+            96,
+            704,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 198464
+        },
+        {
+          "frame": "walk_03",
+          "bbox": [
+            316,
+            96,
+            708,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 191936
+        },
+        {
+          "frame": "walk_04",
+          "bbox": [
+            316,
+            96,
+            704,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 197936
+        },
+        {
+          "frame": "idle_05",
+          "bbox": [
+            320,
+            96,
+            704,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 203008
+        }
+      ],
+      "strip_sha256": "273db5b41cd0e6d95870092920c46499665bb8063f32cb0adb7c1f39942b448d",
+      "source": "/mnt/data/Hearthrealm_1024_Bald_Validation_V1/up_5frame_1024.png"
+    },
+    "down": {
+      "frames": [
+        {
+          "frame": "walk_01",
+          "bbox": [
+            316,
+            96,
+            708,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 192352
+        },
+        {
+          "frame": "walk_02",
+          "bbox": [
+            308,
+            96,
+            712,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 200848
+        },
+        {
+          "frame": "walk_03",
+          "bbox": [
+            312,
+            96,
+            712,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 194736
+        },
+        {
+          "frame": "walk_04",
+          "bbox": [
+            312,
+            96,
+            712,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 201888
+        },
+        {
+          "frame": "idle_05",
+          "bbox": [
+            316,
+            96,
+            708,
+            992
+          ],
+          "alpha_levels": 2,
+          "has_transparency": true,
+          "occupied_pixels": 207088
+        }
+      ],
+      "strip_sha256": "b3363f7850fa625e0f229ea9b2bbbdb3230d3456931882c941749d3f9beb94b4",
+      "source": "/mnt/data/Hearthrealm_1024_Bald_Validation_V1/down_5frame_1024.png"
+    }
+  }
+}

@@ -1,0 +1,313 @@
+{
+ "note": "Fist centres in frame pixels (256x256, feet at y=247). mainHand = the character's right hand. In side views both hands are listed as fistA (arm swinging back) and fistB (arm swinging forward).",
+ "frames": {
+  "right": [
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     94,
+     147
+    ],
+    "fistB": [
+     174,
+     124
+    ]
+   },
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     141,
+     147
+    ],
+    "fistB": [
+     162,
+     136
+    ]
+   },
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     93,
+     140
+    ],
+    "fistB": [
+     183,
+     128
+    ]
+   },
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     107,
+     144
+    ],
+    "fistB": [
+     179,
+     132
+    ]
+   },
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     116,
+     154
+    ],
+    "fistB": [
+     154,
+     145
+    ]
+   }
+  ],
+  "left": [
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     161,
+     147
+    ],
+    "fistB": [
+     81,
+     124
+    ]
+   },
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     114,
+     147
+    ],
+    "fistB": [
+     93,
+     136
+    ]
+   },
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     162,
+     140
+    ],
+    "fistB": [
+     72,
+     128
+    ]
+   },
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     148,
+     144
+    ],
+    "fistB": [
+     76,
+     132
+    ]
+   },
+   {
+    "mainHand": null,
+    "offHand": null,
+    "fistA": [
+     139,
+     154
+    ],
+    "fistB": [
+     101,
+     145
+    ]
+   }
+  ],
+  "down": [
+   {
+    "mainHand": [
+     111,
+     128
+    ],
+    "offHand": [
+     166,
+     146
+    ],
+    "fistA": [
+     111,
+     128
+    ],
+    "fistB": [
+     166,
+     146
+    ]
+   },
+   {
+    "mainHand": [
+     104,
+     152
+    ],
+    "offHand": [
+     166,
+     152
+    ],
+    "fistA": [
+     104,
+     152
+    ],
+    "fistB": [
+     166,
+     152
+    ]
+   },
+   {
+    "mainHand": [
+     89,
+     146
+    ],
+    "offHand": [
+     156,
+     130
+    ],
+    "fistA": [
+     89,
+     146
+    ],
+    "fistB": [
+     156,
+     130
+    ]
+   },
+   {
+    "mainHand": [
+     98,
+     149
+    ],
+    "offHand": [
+     168,
+     149
+    ],
+    "fistA": [
+     98,
+     149
+    ],
+    "fistB": [
+     168,
+     149
+    ]
+   },
+   {
+    "mainHand": [
+     100,
+     154
+    ],
+    "offHand": [
+     170,
+     154
+    ],
+    "fistA": [
+     100,
+     154
+    ],
+    "fistB": [
+     170,
+     154
+    ]
+   }
+  ],
+  "up": [
+   {
+    "mainHand": [
+     170,
+     144
+    ],
+    "offHand": [
+     98,
+     144
+    ],
+    "fistA": [
+     98,
+     144
+    ],
+    "fistB": [
+     170,
+     144
+    ]
+   },
+   {
+    "mainHand": [
+     170,
+     152
+    ],
+    "offHand": [
+     100,
+     152
+    ],
+    "fistA": [
+     100,
+     152
+    ],
+    "fistB": [
+     170,
+     152
+    ]
+   },
+   {
+    "mainHand": [
+     166,
+     144
+    ],
+    "offHand": [
+     104,
+     129
+    ],
+    "fistA": [
+     104,
+     129
+    ],
+    "fistB": [
+     166,
+     144
+    ]
+   },
+   {
+    "mainHand": [
+     166,
+     146
+    ],
+    "offHand": [
+     100,
+     146
+    ],
+    "fistA": [
+     100,
+     146
+    ],
+    "fistB": [
+     166,
+     146
+    ]
+   },
+   {
+    "mainHand": [
+     170,
+     154
+    ],
+    "offHand": [
+     100,
+     154
+    ],
+    "fistA": [
+     100,
+     154
+    ],
+    "fistB": [
+     170,
+     154
+    ]
+   }
+  ]
+ }
+}

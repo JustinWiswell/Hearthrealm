@@ -1,0 +1,199 @@
+{
+  "schema_version": "1.0",
+  "asset": "human_base_walk_right_v1",
+  "status": "prototype; grid and alpha checked, visual rig alignment still needs review",
+  "direction": "right",
+  "image": {
+    "file": "human_paperdoll_walk_base_v1.png",
+    "format": "PNG",
+    "mode": "RGBA",
+    "width": 576,
+    "height": 96,
+    "alpha_channel": true,
+    "transparent_pixels_present": true
+  },
+  "grid": {
+    "frame_width": 96,
+    "frame_height": 96,
+    "columns": 6,
+    "rows": 1,
+    "frame_order": "left_to_right",
+    "nearest_neighbor_scaling": true
+  },
+  "animation": {
+    "name": "walk",
+    "frame_count": 6,
+    "fps": 10,
+    "frame_duration_ms": 100,
+    "loop": true,
+    "loop_note": "Review first/last transition in-engine before locking timing."
+  },
+  "coordinate_convention": {
+    "origin": "top-left of each 96x96 frame",
+    "x_axis": "right",
+    "y_axis": "down",
+    "foot_anchor": "shared ground-contact reference; currently set to local x=48, y=91 as a provisional baseline",
+    "equipment_anchors": "must be measured per frame after the body animation is approved; null values are intentionally not guessed"
+  },
+  "layer_stack_back_to_front": [
+    "rear_hand_or_weapon_if_needed",
+    "rear_boots_and_legs",
+    "underwear_only_base_body",
+    "trousers_and_belt",
+    "shirt_or_torso_armor",
+    "front_arm_and_glove",
+    "held_weapon_or_shield",
+    "cloak_or_back_accessory",
+    "hair_and_beard",
+    "foreground_fx"
+  ],
+  "layer_rules": [
+    "The base body contains skin, anatomy, face, hair only if hair is not yet separated, and plain underwear; no profession outfit or equipment.",
+    "Every wearable layer uses the same 96x96 frame grid, frame order, animation fps, and foot anchor convention.",
+    "Do not scale, translate, or independently retime equipment layers at runtime to compensate for bad art alignment.",
+    "Author equipment silhouettes with transparent pixels where the base body should remain visible.",
+    "Split front/back layers where limbs or weapons need to pass in front of or behind the torso.",
+    "Keep weapon and hand attachment coordinates per frame because the hand moves during animation.",
+    "Mirror the complete composed character to face left; do not redraw a second left-facing sheet unless an item is asymmetric."
+  ],
+  "frames": [
+    {
+      "frame": 0,
+      "source_rect": {
+        "x": 0,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "alpha_bounds_local": {
+        "x_min": 28,
+        "y_min": 15,
+        "x_max_exclusive": 68,
+        "y_max_exclusive": 91
+      },
+      "foot_anchor": {
+        "x": 48,
+        "y": 91
+      },
+      "hand_anchor": null,
+      "head_anchor": null,
+      "back_anchor": null,
+      "waist_anchor": null
+    },
+    {
+      "frame": 1,
+      "source_rect": {
+        "x": 96,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "alpha_bounds_local": {
+        "x_min": 29,
+        "y_min": 15,
+        "x_max_exclusive": 67,
+        "y_max_exclusive": 91
+      },
+      "foot_anchor": {
+        "x": 48,
+        "y": 91
+      },
+      "hand_anchor": null,
+      "head_anchor": null,
+      "back_anchor": null,
+      "waist_anchor": null
+    },
+    {
+      "frame": 2,
+      "source_rect": {
+        "x": 192,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "alpha_bounds_local": {
+        "x_min": 31,
+        "y_min": 15,
+        "x_max_exclusive": 64,
+        "y_max_exclusive": 91
+      },
+      "foot_anchor": {
+        "x": 48,
+        "y": 91
+      },
+      "hand_anchor": null,
+      "head_anchor": null,
+      "back_anchor": null,
+      "waist_anchor": null
+    },
+    {
+      "frame": 3,
+      "source_rect": {
+        "x": 288,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "alpha_bounds_local": {
+        "x_min": 29,
+        "y_min": 15,
+        "x_max_exclusive": 67,
+        "y_max_exclusive": 91
+      },
+      "foot_anchor": {
+        "x": 48,
+        "y": 91
+      },
+      "hand_anchor": null,
+      "head_anchor": null,
+      "back_anchor": null,
+      "waist_anchor": null
+    },
+    {
+      "frame": 4,
+      "source_rect": {
+        "x": 384,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "alpha_bounds_local": {
+        "x_min": 31,
+        "y_min": 15,
+        "x_max_exclusive": 65,
+        "y_max_exclusive": 91
+      },
+      "foot_anchor": {
+        "x": 48,
+        "y": 91
+      },
+      "hand_anchor": null,
+      "head_anchor": null,
+      "back_anchor": null,
+      "waist_anchor": null
+    },
+    {
+      "frame": 5,
+      "source_rect": {
+        "x": 480,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "alpha_bounds_local": {
+        "x_min": 29,
+        "y_min": 15,
+        "x_max_exclusive": 67,
+        "y_max_exclusive": 91
+      },
+      "foot_anchor": {
+        "x": 48,
+        "y": 91
+      },
+      "hand_anchor": null,
+      "head_anchor": null,
+      "back_anchor": null,
+      "waist_anchor": null
+    }
+  ]
+}

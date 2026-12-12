@@ -1,0 +1,363 @@
+<title>Hearthrealm Puppet Rig</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: a workbench — the puppet close-up on the left, the tavern floor on the right, the controls underneath like tools on a rack */
+:root{
+  --bg:#1b1410; --panel:#271c16; --panel2:#30231b; --line:#4b382a;
+  --ink:#f0e3c6; --muted:#b8a383; --accent:#e3a648; --accent-ink:#2a1a0c; --magenta:#ff00ff;
+  --display:"Alegreya",Georgia,"Times New Roman",serif;
+  --body:"Alegreya Sans","Segoe UI",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--body);font-size:16px;line-height:1.5;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:18px}
+header{display:grid;gap:4px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0;text-wrap:balance}
+.sub{color:var(--muted);margin:0;max-width:68ch}
+.bench{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:760px){.bench{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;min-width:0}
+.panel h2{font-family:var(--display);font-size:18px;margin:0;font-weight:700}
+.cap{color:var(--muted);font-size:14px;margin:0}
+canvas{display:block;width:100%;height:auto;border-radius:6px;touch-action:manipulation}
+#close{background:var(--panel2);aspect-ratio:4/5}
+#stage{cursor:crosshair;aspect-ratio:900/560}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.group{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:8px;min-width:0}
+.label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.note{color:var(--muted);font-size:14px;margin:0;max-width:80ch}
+.note b{color:var(--ink)}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stats b{color:var(--ink)}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Hearthrealm puppet rig</h1>
+    <p class="sub">A test of the cut-out character rig: one human from three facings, built from separate parts that turn at the joints. The parts are placeholders drawn in code; the ChatGPT parts sheets drop into the same slots.</p>
+  </header>
+
+  <div class="bench">
+    <section class="panel" aria-label="Close-up">
+      <h2 id="closeTitle">Close-up</h2>
+      <canvas id="close" width="340" height="425"></canvas>
+      <p class="cap" id="closeCap">Actual size is 200 px tall; shown here at about 1.3×.</p>
+    </section>
+    <section class="panel" aria-label="Tavern floor">
+      <h2>On the tavern floor</h2>
+      <canvas id="stage" width="900" height="560"></canvas>
+      <p class="cap">Tap the floor to walk there. The facing switches from the direction of travel: down shows the front, up shows the back, sideways shows the side (mirrored for left).</p>
+    </section>
+  </div>
+
+  <div class="tools">
+    <div class="group"><span class="label">Facing (close-up)</span>
+      <div class="chips" id="facing">
+        <button type="button" id="f-front" data-v="front" aria-pressed="true">Front</button>
+        <button type="button" id="f-back" data-v="back" aria-pressed="false">Back</button>
+        <button type="button" id="f-right" data-v="right" aria-pressed="false">Side right</button>
+        <button type="button" id="f-left" data-v="left" aria-pressed="false">Side left</button>
+      </div></div>
+    <div class="group"><span class="label">Animation</span>
+      <div class="chips" id="anim">
+        <button type="button" id="a-idle" data-v="idle" aria-pressed="false">Idle</button>
+        <button type="button" id="a-walk" data-v="walk" aria-pressed="true">Walk</button>
+        <button type="button" id="a-attack" data-v="attack" aria-pressed="false">Attack</button>
+        <button type="button" id="a-cast" data-v="cast" aria-pressed="false">Cast</button>
+        <button type="button" id="a-hurt" data-v="hurt" aria-pressed="false">Hurt</button>
+        <button type="button" id="a-ko" data-v="ko" aria-pressed="false">Knocked out</button>
+      </div></div>
+    <div class="group"><span class="label">Equipment</span>
+      <div class="chips" id="gear">
+        <button type="button" id="g-helmet" data-v="helmet" aria-pressed="true">Iron helmet</button>
+        <button type="button" id="g-tunic" data-v="tunic" aria-pressed="true">Leather tunic</button>
+        <button type="button" id="g-sword" data-v="sword" aria-pressed="true">Short sword</button>
+        <button type="button" id="g-shield" data-v="shield" aria-pressed="true">Round shield</button>
+      </div></div>
+    <div class="group"><span class="label">Inspect</span>
+      <div class="chips" id="view">
+        <button type="button" id="v-joints" data-v="joints" aria-pressed="false">Show joints</button>
+        <button type="button" id="v-sheet" data-v="sheet" aria-pressed="false">Show parts sheet</button>
+        <button type="button" id="v-slow" data-v="slow" aria-pressed="false">Slow motion</button>
+      </div></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <p class="note"><b>What this proves:</b> one set of animations drives every facing and every item. The helmet, tunic, sword and shield are separate pictures pinned to the head, torso, arms and hands, so they follow every move without any extra frames. <b>Not yet real:</b> the parts are simple shapes, and the tables don't hide the character in this test.</p>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const OL='#2f1d13',SK='#c8946a',SKD='#a5744f',VE='#e9e1cc',VED='#c8bda4',SHO='#d2c6aa',SHOD='#ad9f80',HA='#6b4a2e',HAD='#4b3220',
+  LE='#8a5a32',LED='#673f22',BE='#3e2a1c',IR='#9aa0a8',IRD='#666c75',WD='#9a6a3a',WDD='#744a26',STEEL='#d9dde2',STEELD='#9aa1aa',GOLD='#d6a542';
+const BOX={x:-72,y:-60,w:400,h:400}; // rest-space area every character buffer covers
+const TAU=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t);
+
+/* ---------- part pictures: drawn once in rest space, hard-edged, cropped, with a pivot ---------- */
+function mkPart(joint,draw){
+  const c=document.createElement('canvas');c.width=BOX.w;c.height=BOX.h;const x=c.getContext('2d');x.translate(-BOX.x,-BOX.y);draw(x);
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data;let x0=1e9,y0=1e9,x1=-1,y1=-1;
+  for(let i=0;i<p.length;i+=4){p[i+3]=p[i+3]>=110?255:0;if(p[i+3]){const k=i/4,px=k%c.width,py=(k/c.width)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;}}
+  x.setTransform(1,0,0,1,0,0);x.putImageData(d,0,0);
+  if(x1<0)return null;const w=x1-x0+1,h=y1-y0+1,o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').drawImage(c,x0,y0,w,h,0,0,w,h);
+  return{img:o,ox:x0+BOX.x-joint[0],oy:y0+BOX.y-joint[1],w,h,joint};}
+function darker(P){if(!P)return P;const o=document.createElement('canvas');o.width=P.w;o.height=P.h;const x=o.getContext('2d');x.drawImage(P.img,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='rgba(24,10,30,.34)';x.fillRect(0,0,P.w,P.h);return{...P,img:o};}
+// draw a shape: fill, shade the right-hand side (light from upper left), outline behind
+function shape(x,path,fill,shade,shadeX,lw=4.5){
+  x.save();path(x);x.fillStyle=fill;x.fill();if(shade){x.globalCompositeOperation='source-atop';x.fillStyle=shade;x.fillRect(shadeX,-200,600,800);}
+  x.globalCompositeOperation='destination-over';path(x);x.lineWidth=lw;x.lineJoin='round';x.strokeStyle=OL;x.stroke();x.restore();}
+const cap=(x1,y1,x2,y2,r)=>x=>{const a=Math.atan2(y2-y1,x2-x1);x.beginPath();x.arc(x1,y1,r,a+Math.PI/2,a-Math.PI/2);x.arc(x2,y2,r,a-Math.PI/2,a+Math.PI/2);x.closePath();};
+const ell=(cx,cy,rx,ry)=>x=>{x.beginPath();x.ellipse(cx,cy,rx,ry,0,0,TAU);};
+const poly=pts=>x=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();};
+const rr=(x0,y0,x1,y1,r)=>x=>{x.beginPath();x.roundRect(x0,y0,x1-x0,y1-y0,r);};
+function dots(x,pts,col,r=2.2){x.fillStyle=col;for(const[a,b]of pts){x.beginPath();x.arc(a,b,r,0,TAU);x.fill();}}
+function line(x,pts,col,w=2){x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.stroke();}
+
+/* ---------- skeleton: bones, parents and joint positions in the 256 x 320 rest box (ground at y 300) ---------- */
+const BONES=[['pelvis',null,'hip'],['torso','pelvis','waist'],['head','torso','neck'],
+  ['uarmL','torso','shL'],['farmL','uarmL','elL'],['handL','farmL','wrL'],['uarmR','torso','shR'],['farmR','uarmR','elR'],['handR','farmR','wrR'],
+  ['thighL','pelvis','hipL'],['shinL','thighL','knL'],['footL','shinL','anL'],['thighR','pelvis','hipR'],['shinR','thighR','knR'],['footR','shinR','anR']];
+const JF={hip:[128,204],waist:[128,192],neck:[128,140],shR:[105,150],elR:[102,182],wrR:[101,211],shL:[151,150],elL:[154,182],wrL:[155,211],
+  hipR:[118,206],knR:[117,251],anR:[116,290],hipL:[138,206],knL:[139,251],anL:[140,290]};
+const JB=Object.fromEntries(Object.entries(JF).map(([k,v])=>[k.endsWith('R')?k.slice(0,-1)+'L':k.endsWith('L')?k.slice(0,-1)+'R':k,[256-v[0],v[1]]]));
+const JS={hip:[128,204],waist:[128,192],neck:[129,140],shR:[127,150],elR:[127,182],wrR:[127,211],shL:[131,149],elL:[131,181],wrL:[131,210],
+  hipR:[126,206],knR:[126,251],anR:[126,290],hipL:[131,206],knL:[131,251],anL:[131,290]};
+
+/* ---------- placeholder art per facing ---------- */
+function armParts(J,s,P){ // s = 'R' or 'L'
+  const sh=J['sh'+s],el=J['el'+s],wr=J['wr'+s];
+  P['uarm'+s]=mkPart(sh,x=>shape(x,cap(sh[0],sh[1]-2,el[0],el[1],7.5),SK,SKD,(sh[0]+el[0])/2+2));
+  P['farm'+s]=mkPart(el,x=>shape(x,cap(el[0],el[1],wr[0],wr[1],6.5),SK,SKD,(el[0]+wr[0])/2+2));
+  P['hand'+s]=mkPart(wr,x=>{shape(x,ell(wr[0],wr[1]+7,7,8),SK,SKD,wr[0]+2);});
+  P['sleeve'+s]=mkPart(sh,x=>{shape(x,cap(sh[0],sh[1]-3,lerp(sh[0],el[0],.55),lerp(sh[1],el[1],.55),9.5),LE,LED,(sh[0]+el[0])/2+3);line(x,[[sh[0]-8,lerp(sh[1],el[1],.5)],[sh[0]+8,lerp(sh[1],el[1],.5)]],LED,2);});}
+function legParts(J,s,P,side){
+  const hp=J['hip'+s],kn=J['kn'+s],an=J['an'+s];
+  P['thigh'+s]=mkPart(hp,x=>shape(x,cap(hp[0],hp[1]-2,kn[0],kn[1],9),SK,SKD,(hp[0]+kn[0])/2+2));
+  P['shin'+s]=mkPart(kn,x=>shape(x,cap(kn[0],kn[1],an[0],an[1],7.5),SK,SKD,(kn[0]+an[0])/2+2));
+  P['foot'+s]=mkPart(an,x=>side?shape(x,cap(an[0]-2,an[1]+3,an[0]+16,an[1]+6,5.5),SK,SKD,an[0]+30):shape(x,ell(an[0]+(s==='R'?-1:1),an[1]+5,8.5,6),SK,SKD,an[0]+3));}
+function buildFront(back){
+  const J=back?JB:JF,P={},c=128;
+  armParts(J,'R',P);armParts(J,'L',P);legParts(J,'R',P,false);legParts(J,'L',P,false);
+  P.pelvis=mkPart(J.hip,x=>{shape(x,rr(108,188,148,219,7),SHO,SHOD,136);line(x,[[c,200],[c,218]],SHOD,2);});
+  P.torso=mkPart(J.waist,x=>{shape(x,cap(c,134,c,148,6.5),SK,SKD,c+2);
+    shape(x,poly([[104,152],[110,145],[146,145],[152,152],[147,197],[109,197]]),VE,VED,136);
+    if(!back)line(x,[[118,146],[c,158],[138,146]],VED,2);else line(x,[[c,150],[c,194]],VED,2);});
+  if(!back){
+    P.hairB=mkPart(J.neck,x=>shape(x,ell(c,116,23,21),HA,HAD,138));
+    P.head=mkPart(J.neck,x=>{shape(x,ell(146,123,4,5.5),SK,SKD,148);shape(x,ell(126,121,19.5,20),SK,SKD,137);
+      dots(x,[[119,122],[132,122]],OL,2.3);line(x,[[122,132],[129,132]],OL,1.8);line(x,[[125,124],[124,128],[127,128]],SKD,1.6);});
+    P.hairF=mkPart(J.neck,x=>shape(x,poly([[106,120],[106,108],[114,100],[128,97],[142,100],[149,108],[149,118],[143,110],[136,113],[128,108],[120,113],[112,110]]),HA,HAD,140));
+    P.helmet=mkPart(J.neck,x=>{shape(x,poly([[104,122],[106,104],[116,96],[128,93],[140,96],[150,104],[152,122],[146,126],[146,134],[138,136],[137,118],[130,118],[130,130],[124,130],[124,118],[117,118],[116,136],[108,134],[108,126]]),IR,IRD,138);
+      line(x,[[105,113],[151,113]],IRD,2.5);dots(x,[[112,116],[144,116]],IRD,1.6);});
+  }else{
+    P.hairF=mkPart(J.neck,x=>shape(x,ell(c,114,21,14),HA,HAD,138));
+    P.head=mkPart(J.neck,x=>{shape(x,ell(108,123,4,5.5),SK,SKD,112);shape(x,ell(148,123,4,5.5),SK,SKD,150);shape(x,ell(c,121,19.5,20),SK,SKD,138);});
+    P.hairB=mkPart(J.neck,x=>shape(x,poly([[107,128],[106,110],[114,100],[128,96],[142,100],[150,110],[149,128],[140,132],[128,134],[116,132]]),HA,HAD,138));
+    P.helmet=mkPart(J.neck,x=>{shape(x,poly([[104,124],[106,104],[116,96],[128,93],[140,96],[150,104],[152,124],[146,136],[110,136]]),IR,IRD,138);line(x,[[105,113],[151,113]],IRD,2.5);line(x,[[c,95],[c,134]],IRD,2);});
+  }
+  P.tunic=mkPart(J.waist,x=>{shape(x,poly([[102,153],[109,143],[147,143],[154,153],[149,199],[107,199]]),LE,LED,137);
+    shape(x,rr(106,188,150,197,2),BE,null,0,3);shape(x,rr(124,187,132,198,1),GOLD,null,0,2.5);if(!back)line(x,[[117,144],[c,160],[139,144]],LED,2.5);});
+  P.skirt=mkPart(J.hip,x=>{shape(x,poly([[107,196],[149,196],[154,226],[102,226]]),LE,LED,136);line(x,[[c,200],[c,225]],LED,2);});
+  P.sword=swordPart();
+  P.shield=back?mkPart([128,160],x=>{shape(x,ell(128,160,22,22),WDD,null,0,5);line(x,[[110,160],[146,160]],BE,4);line(x,[[118,150],[118,170]],BE,3);line(x,[[138,150],[138,170]],BE,3);})
+               :mkPart([128,160],x=>{shape(x,ell(128,160,22,22),WD,WDD,136,5);x.strokeStyle=IRD;x.lineWidth=3;x.beginPath();x.arc(128,160,19,0,TAU);x.stroke();
+                  line(x,[[128,142],[128,178]],WDD,1.5);shape(x,ell(128,160,6.5,6.5),IR,IRD,130,3);});
+  return P;}
+function buildSide(){
+  const J=JS,P={};
+  armParts(J,'R',P);legParts(J,'R',P,true);
+  for(const k of['uarm','farm','hand','sleeve','thigh','shin','foot'])P[k+'L']=darker(P[k+'R']);
+  P.pelvis=mkPart(J.hip,x=>shape(x,poly([[113,190],[142,190],[144,212],[136,220],[116,220],[112,210]]),SHO,SHOD,134));
+  P.torso=mkPart(J.waist,x=>{shape(x,cap(130,134,129,148,6),SK,SKD,133);shape(x,poly([[115,150],[121,144],[137,144],[144,156],[143,176],[139,197],[116,197],[114,176]]),VE,VED,134);});
+  P.hairB=mkPart(J.neck,x=>shape(x,poly([[108,106],[118,98],[126,98],[124,134],[110,130]]),HA,HAD,140));
+  P.head=mkPart(J.neck,x=>{shape(x,poly([[148,117],[155,124],[149,127]]),SK,SKD,200);shape(x,ell(132,120,19,19.5),SK,SKD,145);shape(x,ell(126,123,4,5.5),SK,SKD,200);
+    dots(x,[[143,119]],OL,2.3);line(x,[[142,131],[147,131]],OL,1.8);});
+  P.hairF=mkPart(J.neck,x=>shape(x,poly([[112,122],[112,106],[121,99],[134,98],[146,102],[151,110],[141,108],[132,111],[124,109],[121,125]]),HA,HAD,142));
+  P.helmet=mkPart(J.neck,x=>{shape(x,poly([[110,132],[110,106],[120,96],[134,94],[146,99],[153,109],[153,121],[148,121],[147,135],[143,135],[142,115],[124,115],[122,134]]),IR,IRD,140);line(x,[[111,113],[153,113]],IRD,2.5);dots(x,[[118,120]],IRD,1.6);});
+  P.tunic=mkPart(J.waist,x=>{shape(x,poly([[113,152],[120,142],[138,142],[146,156],[145,178],[141,199],[114,199],[112,178]]),LE,LED,134);shape(x,rr(112,188,144,197,2),BE,null,0,3);shape(x,rr(139,187,145,198,1),GOLD,null,0,2.5);});
+  P.skirt=mkPart(J.hip,x=>shape(x,poly([[113,196],[143,196],[148,226],[109,226]]),LE,LED,134));
+  P.sword=swordPart();
+  P.shield=mkPart([128,160],x=>{shape(x,ell(128,160,7,22),WD,WDD,130,5);shape(x,ell(134,160,3,5),IR,IRD,200,3);});
+  return P;}
+function swordPart(){return mkPart([128,160],x=>{ // grip at the pivot, blade pointing up
+  shape(x,poly([[125,96],[128,86],[131,96],[131,152],[125,152]]),STEEL,STEELD,128.5,3.5);line(x,[[128,94],[128,148]],STEELD,1.3);
+  shape(x,rr(117,151,139,156,2),GOLD,null,0,3);shape(x,rr(125.5,156,130.5,170,2),BE,null,0,3);shape(x,ell(128,172,3.5,3.5),GOLD,null,0,3);});}
+const PARTS={front:buildFront(false),back:buildFront(true),side:buildSide()};
+const JOINTS={front:JF,back:JB,side:JS};
+// where gear is pinned: [bone, offset from the bone's joint in rest space]
+const PIN={sword:'handR',shield:'farmL'};
+
+/* ---------- draw order, back to front (spec v2) ---------- */
+const ORDER={
+  front:['hairB','thighL','shinL','footL','thighR','shinR','footR','pelvis','skirt','torso','tunic','uarmL','sleeveL','farmL','shield','handL','uarmR','sleeveR','farmR','sword','handR','head','hairF','helmet'],
+  back:['sword','handR','farmR','sleeveR','uarmR','uarmL','sleeveL','farmL','handL','thighL','shinL','footL','thighR','shinR','footR','pelvis','skirt','torso','tunic','shield','head','hairB','hairF','helmet'],
+  side:['shield','handL','farmL','sleeveL','uarmL','footL','shinL','thighL','footR','shinR','thighR','pelvis','skirt','torso','tunic','hairB','head','hairF','helmet','uarmR','sleeveR','farmR','sword','handR']};
+const BONE_OF={hairB:'head',hairF:'head',helmet:'head',tunic:'torso',skirt:'pelvis',sleeveR:'uarmR',sleeveL:'uarmL',sword:'handR',shield:'farmL'};
+const GEAR_OF={helmet:'helmet',tunic:'tunic',skirt:'tunic',sleeveR:'tunic',sleeveL:'tunic',sword:'sword',shield:'shield'};
+
+/* ---------- animations: angles in degrees per joint; 'front' poses are mirrored for 'back' ---------- */
+const DUR={idle:2.2,walk:.8,attack:.55,cast:.9,hurt:.35,ko:.9};
+const LOOP={idle:true,walk:true};
+function procPose(anim,kind,t){
+  const P={};const ph=t*TAU/DUR[anim],s=Math.sin(ph),c=Math.cos(ph);
+  if(anim==='idle'){const b=Math.sin(ph);
+    if(kind==='side')Object.assign(P,{pelvis:{dy:1.2*b},uarmR:{r:-8+1.5*b},farmR:{r:-22},uarmL:{r:-4-1.5*b},farmL:{r:-14},head:{r:-1*b}});
+    else Object.assign(P,{pelvis:{dy:1.2*b},uarmR:{r:6+1.5*b},farmR:{r:-8},uarmL:{r:-6-1.5*b},farmL:{r:8},head:{r:.8*b}});}
+  if(anim==='walk'){
+    if(kind==='side'){Object.assign(P,{pelvis:{dy:-2.6*Math.cos(2*ph)+1},torso:{r:3},head:{r:-2},
+      thighR:{r:-24*s},thighL:{r:24*s},shinR:{r:4+42*Math.max(0,c)},shinL:{r:4+42*Math.max(0,-c)},
+      uarmR:{r:20*s},uarmL:{r:-20*s},farmR:{r:-18-12*Math.max(0,-s)},farmL:{r:-18-12*Math.max(0,s)}});
+      P.footR={r:-(P.thighR.r+P.shinR.r)*.75};P.footL={r:-(P.thighL.r+P.shinL.r)*.75};}
+    else{const lr=Math.max(0,c),ll=Math.max(0,-c);Object.assign(P,{pelvis:{dy:-2.4*Math.cos(2*ph)+1,r:1.6*s},
+      thighR:{r:2*s,sy:1-.12*lr},shinR:{sy:1-.16*lr},thighL:{r:2*s,sy:1-.12*ll},shinL:{sy:1-.16*ll},
+      uarmR:{r:6+4*s,sy:1-.1*Math.max(0,-s)},uarmL:{r:-6+4*s,sy:1-.1*Math.max(0,s)},farmR:{r:-8},farmL:{r:8},head:{r:-1*s}});}}
+  return P;}
+const KF={ // [time 0..1, pose]
+  attack:{side:[[0,{uarmR:{r:-15},farmR:{r:-30}}],[.38,{pelvis:{r:-4,dx:-3},uarmR:{r:-200},farmR:{r:-45},thighL:{r:6},thighR:{r:-6}}],
+                [.58,{pelvis:{r:9,dx:7},uarmR:{r:-75},farmR:{r:-5},thighR:{r:-22},thighL:{r:16},shinL:{r:18}}],[.8,{pelvis:{r:5,dx:4},uarmR:{r:-45},farmR:{r:-12},thighR:{r:-12},thighL:{r:8}}],[1,{uarmR:{r:-15},farmR:{r:-30}}]],
+          front:[[0,{uarmR:{r:8},farmR:{r:-10}}],[.38,{pelvis:{r:2},uarmR:{r:150},farmR:{r:25},uarmL:{r:-12}}],[.58,{pelvis:{r:-5,dy:2},uarmR:{r:-38},farmR:{r:-18},uarmL:{r:-20},thighR:{r:4}}],[.8,{pelvis:{r:-2},uarmR:{r:-15},farmR:{r:-14}}],[1,{uarmR:{r:8},farmR:{r:-10}}]]},
+  cast:{side:[[0,{uarmR:{r:-8},farmR:{r:-22}}],[.3,{pelvis:{r:-3},uarmR:{r:-85},farmR:{r:-15},uarmL:{r:-75},farmL:{r:-15},head:{r:-6}}],[.75,{pelvis:{r:-3},uarmR:{r:-90},farmR:{r:-10},uarmL:{r:-80},farmL:{r:-10},head:{r:-6}}],[1,{uarmR:{r:-8},farmR:{r:-22}}]],
+        front:[[0,{uarmR:{r:6},uarmL:{r:-6}}],[.3,{uarmR:{r:125},farmR:{r:25},uarmL:{r:-125},farmL:{r:-25},head:{r:0},pelvis:{dy:-1}}],[.75,{uarmR:{r:130},farmR:{r:30},uarmL:{r:-130},farmL:{r:-30},pelvis:{dy:-2}}],[1,{uarmR:{r:6},uarmL:{r:-6}}]]},
+  hurt:{side:[[0,{}],[.35,{pelvis:{r:-11,dx:-6},head:{r:-10},uarmR:{r:30},farmR:{r:-10},uarmL:{r:22},thighR:{r:-8},shinR:{r:10}}],[1,{}]],
+        front:[[0,{}],[.35,{pelvis:{dy:3},head:{r:6},uarmR:{r:28},uarmL:{r:-28},farmR:{r:20},farmL:{r:-20}}],[1,{}]]},
+  ko:{side:[[0,{}],[.4,{pelvis:{r:-40,dx:-8,dy:16},shinR:{r:35},shinL:{r:35},thighR:{r:-30},thighL:{r:-20},uarmR:{r:-40},uarmL:{r:-30},head:{r:-10}}],
+            [1,{pelvis:{r:-90,dx:-8,dy:80},thighR:{r:-8},thighL:{r:-4},shinR:{r:6},uarmR:{r:-160},farmR:{r:-20},uarmL:{r:-150},head:{r:-6}}]],
+      front:[[0,{}],[.4,{pelvis:{r:30,dy:18},thighR:{r:-12},thighL:{r:-20},shinL:{r:20},uarmR:{r:20},uarmL:{r:-40}}],
+             [1,{pelvis:{r:88,dy:82},thighR:{r:-4},thighL:{r:-8},uarmR:{r:-160},farmR:{r:-10},uarmL:{r:-20},head:{r:-6}}]]}};
+function kfPose(list,u){
+  let i=0;while(i<list.length-2&&u>list[i+1][0])i++;const[a,A]=list[i],[b,B]=list[i+1],t=smooth(clamp((u-a)/(b-a||1),0,1)),P={};
+  for(const k of new Set([...Object.keys(A),...Object.keys(B)])){const x=A[k]||{},y=B[k]||{};P[k]={r:lerp(x.r||0,y.r||0,t),sy:lerp(x.sy??1,y.sy??1,t),dx:lerp(x.dx||0,y.dx||0,t),dy:lerp(x.dy||0,y.dy||0,t)};}
+  return P;}
+function pose(anim,kind,t){
+  const k2=kind==='back'?'front':kind;let P;
+  if(LOOP[anim])P=procPose(anim,k2,t);else P=kfPose(KF[anim][k2],clamp(t/DUR[anim],0,1));
+  if(kind==='back'){for(const k in P)P[k]={...P[k],r:-(P[k].r||0),dx:-(P[k].dx||0)};}
+  return P;}
+const SWORD_REL={side:95,front:-28,back:28};
+
+/* ---------- render a character into a box-space context ---------- */
+function bones(kind,P){
+  const J=JOINTS[kind],M={};
+  for(const[b,par,j]of BONES){const p=P[b]||{},jp=J[j];let m;
+    if(!par)m=new DOMMatrix().translate(jp[0]+(p.dx||0),jp[1]+(p.dy||0));
+    else{const pj=J[BONES.find(x=>x[0]===par)[2]];m=M[par].translate(jp[0]-pj[0],jp[1]-pj[1]);}
+    M[b]=m.rotate(p.r||0).scale(1,p.sy??1);}
+  return M;}
+function drawRig(ctx,base,kind,P,gear,opts={}){
+  const parts=PARTS[kind],M=bones(kind,P),J=JOINTS[kind];
+  for(const name of ORDER[kind]){
+    const g=GEAR_OF[name];if(g&&!gear[g])continue;
+    if((name==='hairF'||name==='hairB')&&gear.helmet)continue;
+    const part=parts[name];if(!part)continue;const bone=BONE_OF[name]||name;let m=M[bone];
+    if(name==='sword')m=m.translate(0,7).rotate(SWORD_REL[kind]+(P.sword?.r||0));
+    if(name==='shield')m=m.translate(kind==='side'?1:(kind==='front'?3:-3),15);
+    ctx.setTransform(base.multiply(m));
+    if(name==='sword'||name==='shield')ctx.drawImage(part.img,part.ox,part.oy);
+    else{const bj=J[BONES.find(x=>x[0]===bone)[2]];ctx.drawImage(part.img,part.ox+part.joint[0]-bj[0],part.oy+part.joint[1]-bj[1]);}}
+  ctx.setTransform(1,0,0,1,0,0);return M;}
+// a buffer per drawing size: lets us tint (hurt flash) and mirror the whole character at once
+const BUF=document.createElement('canvas'),BX=BUF.getContext('2d');
+function drawChar(ctx,cx,cy,scale,dpr,st){
+  const k=scale*dpr,W=Math.ceil(BOX.w*k),H=Math.ceil(BOX.h*k);if(BUF.width!==W||BUF.height!==H){BUF.width=W;BUF.height=H;}else BX.clearRect(0,0,W,H);
+  const kind=st.facing==='left'||st.facing==='right'?'side':st.facing,P=pose(st.anim,kind,st.t);
+  const base=new DOMMatrix().scale(k,k).translate(-BOX.x,-BOX.y);BX.imageSmoothingEnabled=true;
+  const M=drawRig(BX,base,kind,P,st.gear);
+  if(st.anim==='hurt'){const f=Math.sin(clamp(st.t/DUR.hurt,0,1)*Math.PI);BX.globalCompositeOperation='source-atop';BX.fillStyle=`rgba(220,40,30,${.45*f})`;BX.fillRect(0,0,W,H);BX.globalCompositeOperation='source-over';}
+  ctx.save();ctx.translate(cx,cy);if(st.facing==='left')ctx.scale(-1,1);
+  ctx.drawImage(BUF,(BOX.x-128)*k,(BOX.y-300)*k,W,H);
+  // spell glow between the hands
+  if(st.anim==='cast'){const u=st.t/DUR.cast,f=u>.25&&u<.85?Math.sin((u-.25)/.6*Math.PI):0;if(f>0){
+    const pR=M.handR.transformPoint({x:0,y:8}),pL=M.handL.transformPoint({x:0,y:8});let gx=(pR.x+pL.x)/2,gy=(pR.y+pL.y)/2;if(kind==='side'){gx+=14;}else gy-=12;
+    const X=(gx-128)*k,Y=(gy-300)*k,R=(18+6*Math.sin(st.t*30))*k;const gr=ctx.createRadialGradient(X,Y,0,X,Y,R);gr.addColorStop(0,`rgba(255,250,220,${f})`);gr.addColorStop(.35,`rgba(140,200,255,${.8*f})`);gr.addColorStop(1,'rgba(80,140,255,0)');
+    ctx.globalCompositeOperation='lighter';ctx.fillStyle=gr;ctx.beginPath();ctx.arc(X,Y,R,0,TAU);ctx.fill();ctx.globalCompositeOperation='source-over';}}
+  if(st.joints){ctx.lineWidth=1.5*dpr;for(const[b,par]of BONES){const p=M[b].transformPoint({x:0,y:0});const X=(p.x-128)*k,Y=(p.y-300)*k;
+      if(par){const q=M[par].transformPoint({x:0,y:0});ctx.strokeStyle='rgba(255,255,255,.75)';ctx.beginPath();ctx.moveTo((q.x-128)*k,(q.y-300)*k);ctx.lineTo(X,Y);ctx.stroke();}
+      ctx.fillStyle=b==='pelvis'?'#ffd34d':'#ff4fd8';ctx.beginPath();ctx.arc(X,Y,3.2*dpr,0,TAU);ctx.fill();}
+    ctx.fillStyle='#7cf';ctx.beginPath();ctx.arc(0,0,3.5*dpr,0,TAU);ctx.fill();}
+  ctx.restore();return M;}
+
+/* ---------- parts sheet: what the art delivery looks like ---------- */
+function drawSheet(ctx,W,H,dpr,facing){
+  const kind=facing==='left'||facing==='right'?'side':facing,parts=PARTS[kind];
+  ctx.fillStyle='#ff00ff';ctx.fillRect(0,0,W,H);
+  const names=['head','hairB','hairF','torso','pelvis','uarmR','farmR','handR','uarmL','farmL','handL','thighR','shinR','footR','thighL','shinL','footL','helmet','tunic','skirt','sleeveR','sword','shield'].filter(n=>parts[n]&&!(kind==='side'&&n.endsWith('L')));
+  const cols=5,cw=W/cols,rows=Math.ceil(names.length/cols),ch=H/rows,sc=Math.min(1.5,ch*.62/80)*dpr/dpr;
+  ctx.font=`${11*dpr}px "Alegreya Sans",sans-serif`;ctx.textAlign='center';ctx.textBaseline='bottom';
+  names.forEach((n,i)=>{const p=parts[n],cx=(i%cols+.5)*cw,cy=(Math.floor(i/cols)+.45)*ch,s=Math.min(sc*dpr,(cw*.8)/p.w,(ch*.62)/p.h);
+    ctx.imageSmoothingEnabled=false;ctx.drawImage(p.img,cx-p.w*s/2,cy-p.h*s/2,p.w*s,p.h*s);
+    const px=cx-p.w*s/2+(-p.ox)*s,py=cy-p.h*s/2+(-p.oy)*s;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px,py,3*dpr,0,TAU);ctx.fill();ctx.fillStyle='#000';ctx.beginPath();ctx.arc(px,py,1.6*dpr,0,TAU);ctx.fill();
+    ctx.fillStyle='rgba(30,0,30,.85)';ctx.fillText(n,cx,(Math.floor(i/cols)+1)*ch-4*dpr);});}
+
+/* ---------- state + UI ---------- */
+const S={facing:'front',anim:'walk',gear:{helmet:true,tunic:true,sword:true,shield:true},joints:false,sheet:false,slow:false};
+function bindGroup(id,fn){const g=document.getElementById(id);g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fn(b.dataset.v,b,g);});}
+const pressOnly=(g,b)=>g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+let closeT=0;
+bindGroup('facing',(v,b,g)=>{S.facing=v;pressOnly(g,b);});
+bindGroup('anim',(v,b,g)=>{S.anim=v;closeT=0;pressOnly(g,b);HERO.act=LOOP[v]?null:v;HERO.actT=0;});
+bindGroup('gear',(v,b)=>{S.gear[v]=!S.gear[v];b.setAttribute('aria-pressed',String(S.gear[v]));stats();});
+bindGroup('view',(v,b)=>{S[v]=!S[v];b.setAttribute('aria-pressed',String(S[v]));});
+function stats(){const body=Object.keys(PARTS.front).filter(n=>!GEAR_OF[n]).length,gear=Object.keys(PARTS.front).filter(n=>GEAR_OF[n]).length;
+  document.getElementById('stats').innerHTML=`<span>Body parts per facing: <b>${body}</b></span><span>Gear pictures per facing: <b>${gear}</b></span><span>Facings drawn: <b>3</b> (left is mirrored)</span><span>Animations: <b>6</b>, shared by every item</span>`;}
+stats();
+
+/* ---------- close-up ---------- */
+const CL=document.getElementById('close'),CC=CL.getContext('2d');
+function fitCanvas(cv){const r=cv.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1),w=Math.round(r.width*d),h=Math.round(r.height*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}return d;}
+function drawClose(dt){
+  const d=fitCanvas(CL),W=CL.width,H=CL.height;closeT+=dt;
+  if(!LOOP[S.anim]&&closeT>DUR[S.anim]+(S.anim==='ko'?1.4:.6))closeT=0;
+  document.getElementById('closeTitle').textContent=S.sheet?'Parts sheet':'Close-up';
+  document.getElementById('closeCap').textContent=S.sheet?'The pictures the artist delivers for this facing, each with its pivot (white dot). Far-side limbs in the side view reuse the near ones.':'Actual size is 200 px tall; shown here at about 1.3×.';
+  CC.setTransform(1,0,0,1,0,0);
+  if(S.sheet){drawSheet(CC,W,H,d,S.facing);return;}
+  CC.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--panel2');CC.fillRect(0,0,W,H);
+  const scale=W/(256*1.0)*.98/d*.8,gy=H*.86;
+  CC.fillStyle='rgba(0,0,0,.28)';CC.beginPath();CC.ellipse(W/2,gy,46*scale*d,9*scale*d,0,0,TAU);CC.fill();
+  CC.strokeStyle='rgba(240,227,198,.12)';CC.lineWidth=d;CC.beginPath();CC.moveTo(0,gy);CC.lineTo(W,gy);CC.stroke();
+  drawChar(CC,W/2,gy,scale,d,{facing:S.facing,anim:S.anim,t:closeT,gear:S.gear,joints:S.joints});}
+
+/* ---------- tavern floor ---------- */
+const ST=document.getElementById('stage'),SC=ST.getContext('2d'),BG=new Image();BG.src='data:image/jpeg;base64,__TAV__';
+const PW=1324,PH=1188,VIEW={y0:470,h:718}; // painting px shown: full width, the lower part of the room
+const HERO={x:640,y:1010,tx:null,ty:null,facing:'front',t:0,act:null,actT:0,wander:true,idle:0};
+const WALK=[[380,900],[985,900],[985,1170],[380,1170]];
+const inFloor=(x,y)=>x>=380&&x<=985&&y>=900&&y<=1170||(y>=868&&y<=900&&x>=130&&x<=800);
+function clampFloor(x,y){if(inFloor(x,y))return[x,y];const a=[clamp(x,380,985),clamp(y,900,1170)],b=[clamp(x,130,800),clamp(y,868,900)];return Math.hypot(a[0]-x,a[1]-y)<Math.hypot(b[0]-x,b[1]-y)?a:b;}
+const WP=[[520,960],[900,1120],[860,920],[450,1140],[700,1060]];let wpI=0;
+function heightAt(y){return 175+50*(y-862)/326;} // character height in painting px at this depth
+ST.addEventListener('pointerdown',e=>{const r=ST.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*PW,py=VIEW.y0+(e.clientY-r.top)/r.height*VIEW.h;[HERO.tx,HERO.ty]=clampFloor(px,py);HERO.wander=false;HERO.idle=0;HERO.act=null;});
+function updateHero(dt){
+  const H=HERO;if(H.act){H.actT+=dt;if(H.actT>DUR[H.act]+(H.act==='ko'?1.6:.25)){H.act=null;H.actT=0;}return;}
+  if(H.tx==null&&H.wander){H.idle+=dt;if(H.idle>1.2){[H.tx,H.ty]=WP[wpI++%WP.length];H.idle=0;}}
+  if(H.tx==null){H.t+=dt;H.state='idle';if(!H.wander){H.idle+=dt;if(H.idle>8){H.wander=true;H.idle=0;}}return;}
+  const dx=H.tx-H.x,dy=H.ty-H.y,d=Math.hypot(dx,dy),sp=150*(heightAt(H.y)/200)*dt;
+  if(d<=sp){H.x=H.tx;H.y=H.ty;H.tx=null;H.t=0;H.state='idle';return;}
+  H.x+=dx/d*sp;H.y+=dy/d*sp;H.t+=dt;H.state='walk';
+  H.facing=Math.abs(dy)>Math.abs(dx)*.6?(dy>0?'front':'back'):(dx>0?'right':'left');}
+function drawStage(){
+  const d=fitCanvas(ST),W=ST.width,H=ST.height;SC.setTransform(1,0,0,1,0,0);
+  if(BG.complete&&BG.naturalWidth){const sy=VIEW.y0/PH*BG.naturalHeight,sh=VIEW.h/PH*BG.naturalHeight;SC.drawImage(BG,0,sy,BG.naturalWidth,sh,0,0,W,H);}else{SC.fillStyle='#3a2a1e';SC.fillRect(0,0,W,H);}
+  const k=W/PW,X=HERO.x*k,Y=(HERO.y-VIEW.y0)*k,s=heightAt(HERO.y)/200*k/d;
+  SC.fillStyle='rgba(20,10,5,.35)';SC.beginPath();SC.ellipse(X,Y,40*s*d,8*s*d,0,0,TAU);SC.fill();
+  const anim=HERO.act||HERO.state||'idle',t=HERO.act?HERO.actT:HERO.t;
+  drawChar(SC,X,Y,s,d,{facing:HERO.facing,anim,t,gear:S.gear,joints:S.joints});
+  if(HERO.tx!=null&&!HERO.wander){const mx=HERO.tx*k,my=(HERO.ty-VIEW.y0)*k;SC.strokeStyle='rgba(240,227,198,.7)';SC.lineWidth=2*d;SC.beginPath();SC.ellipse(mx,my,12*d,4*d,0,0,TAU);SC.stroke();}}
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000)*(S.slow?.25:1);last=now;
+  updateHero(dt);try{drawClose(dt);drawStage();}catch(err){console.error(err);}
+  requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+})();
+</script>
