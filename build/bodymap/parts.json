@@ -25,6 +25,36 @@
   "walk_04",
   "idle_05"
  ],
+ "near": {
+  "right": [
+   "A",
+   "A",
+   "B",
+   "B",
+   "A"
+  ],
+  "left": [
+   "A",
+   "A",
+   "B",
+   "B",
+   "A"
+  ],
+  "down": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "up": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
  "frame_size": 1024,
  "anchor": [
   512,

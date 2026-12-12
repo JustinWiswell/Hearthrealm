@@ -10,7 +10,7 @@ Glove rule: a glove cuff ends at the wrist's pinch point (the narrowest place be
 
 Arm split rule (what bracers, gloves and sleeves follow): the upper arm and forearm meet at the elbow crease, and the forearm and fist meet at the wrist. Each boundary is the line that splits the joint's angle, so it moves with the arm as it swings. Side views also carry a knuckle point per arm, so the fist ends where the drawn knuckles end.
 
-How: each part grows outward from seeds (its landmark line from `docs/walk_cycle.md`, plus the inside of the gear kit's hand-made silhouettes). Growing across the art's own ink lines is expensive, so boundaries follow the drawn outlines. The cream briefs count as pelvis. In side views arm A is the camera-side arm; the far arm's upper arm is hidden behind the trunk.
+How: each part grows outward from seeds (its landmark line from `docs/walk_cycle.md`, plus the inside of the gear kit's hand-made silhouettes). Growing across the art's own ink lines is expensive, so boundaries follow the drawn outlines. The cream briefs count as pelvis. In side views the arm nearer the camera changes during the walk: arm A (toward the back of the body) is near in walk 1, walk 2 and idle, and arm B (swinging forward across the chest) is near in walks 3 and 4. `NEAR` in `tools/bodymap.py` records this per frame, and `parts.json` carries it to the garment builder. The far arm's upper arm is behind the trunk; only a piece sticking out past the body keeps its label.
 
 Corrections the automatic pass gets wrong go in `tools/bodymap_fixes.json` as small labelled polygons, each with a note.
 
@@ -22,7 +22,7 @@ A recipe lists the parts a garment covers and how its edges are cut: waistband h
 
 Outputs: `build/items/<name>/<dir>_mask.png` and `<dir>_overlay.png` (5 frames of 1024, aligned to the body), plus `walk.gif` to review on a phone.
 
-Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sleeves`, `hem`, `seams`, `cuff_at_pinch`, `keep_lines`, plus colour, shade, outline. Cloth is shaded from the body's light, with the body's drawn lines and the briefs smoothed out so anatomy doesn't show through. Items so far: trousers, gloves, tunic.
+Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sleeves`, `hem`, `seams`, `cuff_at_pinch`, `keep_lines`, `far_sleeve` (shade of the far arm's sleeve, default 0.82), `near_sleeve` (strength and blur of the fold under the near arm's sleeve), plus colour, shade, outline. In side views the far arm's sleeve is drawn a shade darker with the body's edge running over it, and the near arm's sleeve gets a soft fold along its underside, so the arm in front reads as in front. Cloth is shaded from the body's light, with the body's drawn lines and the briefs smoothed out so anatomy doesn't show through. Items so far: trousers, gloves, tunic.
 
 ## In the game
 

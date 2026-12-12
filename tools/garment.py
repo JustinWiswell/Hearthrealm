@@ -212,6 +212,21 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
     return m
 
 
+def under_line(lab, fr, near, start=.12, px=2):
+    """Side views: a band along the boundary between the near upper arm and the trunk, from `start` of
+    the way down the upper arm to the elbow (the armpit and below; not the shoulder)."""
+    if not near:
+        return np.zeros((F, F), bool)
+    up = lab == PARTS[f'arm{near}_upper']
+    trunk = np.isin(lab, [PARTS['chest'], PARTS['belly']])
+    band = nd.binary_dilation(up, iterations=px) & nd.binary_dilation(trunk, iterations=px)
+    sh, el = [np.array(p, float) for p in fr['a' + near][:2]]
+    u = (el - sh) / max(np.hypot(*(el - sh)), 1)
+    yy, xx = np.mgrid[0:F, 0:F].astype(float)
+    along = ((xx - sh[0]) * u[0] + (yy - sh[1]) * u[1]) / max(np.hypot(*(el - sh)), 1)
+    return band & (along > start)
+
+
 def pinch_cut(lab, fr, bow, prefix='arm'):
     """Everything on the elbow side of each wrist's pinch point: the narrowest place between the middle of
     the forearm and the fist, measured across the arm. The cut curves: it sits exactly on the pinch at
@@ -250,7 +265,7 @@ def pinch_cut(lab, fr, bow, prefix='arm'):
     return cut
 
 
-def paint(mask, body, recipe, lab=None, band=None, noline=None):
+def paint(mask, body, recipe, lab=None, band=None, noline=None, far=None, under=None):
     """Flat cloth, lit by the body's own shading, with an ink outline."""
     col = np.array([int(recipe['colour'][i:i + 2], 16) for i in (1, 3, 5)], float)
     # light and shadow come from the body, but not its drawn lines (abs, the briefs' edge), which would
@@ -304,6 +319,23 @@ def paint(mask, body, recipe, lab=None, band=None, noline=None):
         soft = nd.gaussian_filter(edge2.astype(float), recipe.get("seam_blur", 1.5))
         k_ = recipe.get('seam_strength', .22)
         rgb *= (1 - k_ * np.clip(soft / max(soft.max(), 1e-6), 0, 1))[..., None] * mask[..., None] + (~mask)[..., None]
+    if far is not None and (far & mask).any():
+        # the far arm's sleeve sits behind the body: a shade darker, and the body's own edge (an ink line)
+        # runs over it, so the near arm is the one that reads as in front
+        fs = recipe.get('far_sleeve', {})
+        fm = far & mask
+        rgb[fm] *= fs.get('shade', .82)
+        front = mask & ~far
+        rgb[fm & nd.binary_dilation(front, iterations=fs.get('line', ow))] = (24, 18, 18)
+    if under is not None and (under & mask).any():
+        # the near arm's underside against the chest, drawn through the cloth as a dark fold,
+        # so a sleeve crossing the chest stays in front (only below the armpit: the shoulder stays smooth)
+        ns = recipe.get('near_sleeve', {})
+        inside = nd.binary_erosion(mask, iterations=ow)
+        # the arm's edge itself (it follows the art's line), as a narrow feathered shadow
+        fold = nd.gaussian_filter((under & inside).astype(float), ns.get('blur', 1.2))
+        fold = np.clip(fold / max(fold.max(), 1e-6) * 1.6, 0, 1)
+        rgb *= (1 - (1 - ns.get('strength', .5)) * fold * mask)[..., None]
     keep = recipe.get('keep_lines')
     if keep:
         # carry the body's own drawn lines through the cloth (a thumb, the knuckles), as a darker shade of
@@ -326,20 +358,24 @@ def build(path):
     for d in ('right', 'down', 'up'):
         lab, ink, br = maps(d)
         body = np.asarray(Image.open(BASE.format(d)).convert('RGBA'))
-        masks, bands, nols = [], [], []
+        masks, bands, nols, fars, unders = [], [], [], [], []
+        near = json.load(open(os.path.join(MAPS, 'parts.json'))).get('near', {}).get(d, [None] * 5)
         for f in range(5):
             sl = slice(f * F, (f + 1) * F)
             masks.append(frame_mask(lab[:, sl], ink[:, sl], br[:, sl], L[d][f], recipe, d not in SIDE, d))
             bands.append(BAND[0]); nols.append(NOLINE[0])
-        m = np.hstack(masks); bd = np.hstack(bands); nl = np.hstack(nols)
+            far = ('B' if near[f] == 'A' else 'A') if near[f] else None
+            fars.append(lab[:, sl] == PARTS[f'arm{far}_upper'] if far else np.zeros((F, F), bool))
+            unders.append(under_line(lab[:, sl], L[d][f], near[f]))
+        m = np.hstack(masks); bd = np.hstack(bands); nl = np.hstack(nols); fa = np.hstack(fars); un = np.hstack(unders)
         result[d] = m
         Image.fromarray((m * 255).astype(np.uint8)).save(os.path.join(out, f'{d}_mask.png'))
-        Image.fromarray(paint(m, body, recipe, lab, bd, nl)).save(os.path.join(out, f'{d}_overlay.png'))
+        Image.fromarray(paint(m, body, recipe, lab, bd, nl, fa, un)).save(os.path.join(out, f'{d}_overlay.png'))
         if d == 'right':
             lm_, lb_ = mirror(m), mirror(body)
             result['left'] = lm_
             Image.fromarray((lm_ * 255).astype(np.uint8)).save(os.path.join(out, 'left_mask.png'))
-            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd), mirror(nl))).save(os.path.join(out, 'left_overlay.png'))
+            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd), mirror(nl), mirror(fa), mirror(un))).save(os.path.join(out, 'left_overlay.png'))
     return result
 
 

@@ -45,10 +45,14 @@ PARTS = {
 NAMES = {v: k for k, v in PARTS.items()}
 GROUP = lambda lab: lab // 10 if lab >= 10 else 0   # 0 trunk/head, 1 armA, 2 armB, 3 legA, 4 legB
 
-# Which limbs are nearer the viewer. Side views: arm A is the camera-side arm (its shoulder
-# and upper arm are drawn over the trunk); arm B is the far arm, seen only where its forearm
-# and fist swing clear of the body. Front/back views have no overlap worth ranking.
-NEAR = {'right': {'armA'}, 'left': {'armA'}, 'down': set(), 'up': set()}
+# Which arm is nearer the viewer, per frame (walk 1-4, idle). Side views: the near arm's shoulder and
+# upper arm are drawn over the trunk; the far arm sits behind the body, its upper arm seen only where
+# it sticks out past the back or chest. Arm A (the arm toward the back of the body) is near in walk 1,
+# walk 2 and idle; in walks 3 and 4 the art swaps and arm B, swinging forward, crosses the chest.
+# Front/back views have no overlap worth ranking.
+NEAR = {'right': ['A', 'A', 'B', 'B', 'A'], 'left': ['A', 'A', 'B', 'B', 'A'],
+        'down': [None] * 5, 'up': [None] * 5}
+FAR_SEED_GAP = 100   # far upper-arm seeds only where they stick out this far from the trunk's axis
 SIDE = {'right', 'left'}
 
 COLOURS = {0: (0, 0, 0, 0), 1: (230, 200, 60), 2: (200, 170, 40), 3: (90, 160, 230), 4: (60, 120, 200), 5: (40, 70, 170),
@@ -98,7 +102,7 @@ def kit_masks(d):
     return out
 
 
-def seed_masks(fr, a, ink, briefs, kit, side_view):
+def seed_masks(fr, a, ink, briefs, kit, near=None):
     """Per part, pixels we are sure belong to it: points along its landmark line, plus the inside of
     the kit's matching silhouette. The geodesic growth fills in everything else."""
     yy, xx = np.mgrid[0:F, 0:F]
@@ -127,10 +131,14 @@ def seed_masks(fr, a, ink, briefs, kit, side_view):
     sA, sB = side(inner(kit['shoulders']), fr['aA'][0], fr['aB'][0])
     bA, bB = side(inner(kit['boots']), fr['lA'][2], fr['lB'][2])
     seeds[PARTS['armA_hand']] |= gA; seeds[PARTS['armB_hand']] |= gB
-    seeds[PARTS['armA_upper']] |= sA
-    if side_view:
-        seeds[PARTS['armB_upper']][:] = False      # the far upper arm is hidden behind the trunk
+    if near:
+        far = 'B' if near == 'A' else 'A'
+        seeds[PARTS[f'arm{near}_upper']] |= sA if near == 'A' else sB
+        # the far upper arm is behind the trunk: seed it only where it sticks out past the body
+        axis = seg_dist(xx, yy, *fr['torso'])
+        seeds[PARTS[f'arm{far}_upper']] &= axis > FAR_SEED_GAP
     else:
+        seeds[PARTS['armA_upper']] |= sA
         seeds[PARTS['armB_upper']] |= sB
     seeds[PARTS['armA_fore']] |= inner(kit['bracerA']) & ~gA; seeds[PARTS['armB_fore']] |= inner(kit['bracerB']) & ~gB
     seeds[PARTS['head']] |= inner(kit['head'])
@@ -152,11 +160,13 @@ def seed_masks(fr, a, ink, briefs, kit, side_view):
             limbs |= nd.binary_dilation(m, iterations=10)
     # nor may trunk seeds sit on an arm drawn across the body: keep them out of each arm's reach
     for s_ in 'AB':
-        if side_view and s_ == 'B':
+        if near and s_ != near:
             continue                                  # the far arm is behind the trunk
         pts = [np.array(p, float) for p in fr['a' + s_]]
-        for (p0, p1), r in zip(zip(pts, pts[1:]), (50, 42, 48)):
-            limbs |= seg_dist(xx, yy, p0, p1) < r + 6
+        for i, ((p0, p1), r) in enumerate(zip(zip(pts, pts[1:]), (50, 42, 48))):
+            # side views: the near upper arm lies across the trunk, so keep trunk seeds out of its whole reach
+            grow = r * 1.3 if (near and i == 0) else r + 6
+            limbs |= seg_dist(xx, yy, p0, p1) < grow
     for L in (PARTS['chest'], PARTS['belly'], PARTS['neck']):
         seeds[L] &= ~limbs
     count = sum(m.astype(np.uint8) for m in seeds.values())
@@ -181,7 +191,8 @@ def label_frame(rgba, fr, near, kit):
     if ncomp:
         frac = nd.mean(briefs, comp, range(1, ncomp + 1))
         briefs = briefs | np.isin(comp, [i + 1 for i, v in enumerate(frac) if v > .4])
-    seeds = seed_masks(fr, a, ink, briefs, kit, bool(near))
+    seeds = seed_masks(fr, a, ink, briefs, kit, near)
+    far = ('B' if near == 'A' else 'A') if near else None
     ys, xs = np.where(a)
     y0, y1, x0, x1 = max(ys.min() - 2, 0), min(ys.max() + 3, F), max(xs.min() - 2, 0), min(xs.max() + 3, F)
     A, K = a[y0:y1, x0:x1], ink[y0:y1, x0:x1]
@@ -209,9 +220,9 @@ def label_frame(rgba, fr, near, kit):
         if not len(pts):
             continue
         acc, _ = MCP_Geometric(cost, fully_connected=True).find_costs(pts[::3])
-        if any(NAMES[L].startswith(nm) for nm in near):
+        if near and NAMES[L].startswith('arm' + near):
             acc = acc - 6
-        elif near and NAMES[L].startswith('armB'):    # side views: the far arm loses close calls
+        elif far and NAMES[L].startswith('arm' + far):   # side views: the far arm loses close calls
             acc = acc + 20
         acc = np.where(unseeded | np.isin(C, list(owners[L])), acc, np.inf)
         if L in reach:
@@ -258,8 +269,14 @@ def label_frame(rgba, fr, near, kit):
             low = (lab == fo_) | (lab == ha_)
             lab[low & (side2 > 0)] = ha_
             lab[low & (side2 <= 0)] = fo_
-    if near:                                          # side views: the far upper arm is behind the trunk
-        lab[lab == PARTS['armB_upper']] = PARTS['chest']
+    if far:                                           # side views: the far upper arm is behind the trunk,
+        # except a piece that sticks out past the body's edge (kept, so a sleeve can cover it)
+        fu = lab == PARTS[f'arm{far}_upper']
+        lb_, n_ = nd.label(fu)
+        for i in range(1, n_ + 1):
+            piece = lb_ == i
+            if piece.sum() < 400 or seg_dist(xx[piece], yy[piece], *fr['torso']).max() < FAR_SEED_GAP:
+                lab[piece] = PARTS['chest']
     full = np.zeros((F, F), np.uint8); full[y0:y1, x0:x1] = lab
     # trunk labels far below the hips are stray outline pixels between the legs: give them to the legs
     hy = fr['torso'][1][1]
@@ -291,7 +308,7 @@ def build(dirs=('right', 'down', 'up')):
         kit = kit_masks(d)
         for f in range(5):
             k = {n: m[:, f * F:(f + 1) * F] for n, m in kit.items()}
-            lab, ink, br = label_frame(sheet[:, f * F:(f + 1) * F], L[d][f], NEAR[d], k)
+            lab, ink, br = label_frame(sheet[:, f * F:(f + 1) * F], L[d][f], NEAR[d][f], k)
             labs.append(lab); inks.append(ink); brs.append(br)
         lab, ink, br = np.hstack(labs), np.hstack(inks), np.hstack(brs)
         BRIEFS_NOW[d] = br
@@ -300,7 +317,7 @@ def build(dirs=('right', 'down', 'up')):
         if d == 'right':                              # left is the mirror of right
             save('left', mirror(lab),
                  mirror(ink), mirror(br), mirror(sheet))
-    json.dump({'parts': PARTS, 'frames': FRAMES, 'frame_size': F, 'anchor': [512, 988]},
+    json.dump({'parts': PARTS, 'frames': FRAMES, 'near': NEAR, 'frame_size': F, 'anchor': [512, 988]},
               open(os.path.join(OUT, 'parts.json'), 'w'), indent=1)
 
 
