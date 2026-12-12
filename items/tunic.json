@@ -40,5 +40,31 @@
   "colour": "#8a3b32",
   "shade": 0.55,
   "outline": 3,
-  "crotch_bridge": 40
+  "crotch_bridge": 40,
+  "collar": {
+    "width": {
+      "side": 40,
+      "front": 56,
+      "back": 60
+    },
+    "depth": {
+      "side": 12,
+      "front": 26,
+      "back": 8
+    },
+    "raise": {
+      "side": 4,
+      "front": 2,
+      "back": 4
+    },
+    "shift": {
+      "side": 12,
+      "front": 0
+    },
+    "band": 7,
+    "band_shade": 0.75
+  },
+  "soften": 8,
+  "seam_strength": 0.14,
+  "seam_blur": 3.5
 }

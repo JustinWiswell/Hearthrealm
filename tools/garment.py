@@ -11,7 +11,10 @@ Recipe fields
            across the shin, `up` px above the ankle landmark, curving `bow` px at the middle
   sleeves  {"at": 0-1, "bow": px}  sleeves end that far from shoulder to elbow, on a curved hem
   hem      {"below_briefs_top": px, "bow": px}  a shirt or tunic's lower edge, curved
-  seams    {"group": [parts], ...}  draw a line where covered groups meet (a sleeve over the chest)
+  seams    {"group": [parts], ...}  a soft fold where covered groups meet (a sleeve over the chest)
+  collar   {"width": px, "depth": px, "raise": px, "shift": px, "band": px}  a curved neckline below the
+           neck base, optionally with a darker band; values can differ for side and front views
+  soften   how much the body's light is blurred before shading the cloth (default 3)
   cuff_at_pinch {"bow": px}  for arm gear: stop at each wrist's narrowest point, with a curved edge
   grow_into {"parts": [...], "px": n}  also cover those parts up to n px from the covered area
            (a glove's cuff riding up the forearm)
@@ -57,11 +60,34 @@ def hem_keep(fr, leg, up, bow, front_view):
     return along < curve
 
 
-def frame_mask(lab, ink, briefs, fr, recipe, front_view):
+BAND = [None]
+
+
+def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
     covers = [PARTS[n] for n in recipe['covers']]
     m = np.isin(lab, covers)
     view = 'front' if front_view else 'side'
-    pick = lambda v: v[view] if isinstance(v, dict) else v      # a value can differ for side and front views
+    pick = lambda v: (v['back'] if d == 'up' and 'back' in v else v[view]) if isinstance(v, dict) else v   # per-view values
+    col = recipe.get('collar')
+    band_px = np.zeros((F, F), bool)
+    if col:
+        # a neckline: a smooth curve across the neck, below its base; everything above it is bare and the
+        # neck below it is covered, so the edge follows the curve, not the art's neck line
+        nx, ny = fr['torso'][0]
+        hx, hy = fr['head'][1]                        # chin: which way the figure faces in side views
+        yy, xx = np.mgrid[0:F, 0:F].astype(float)
+        w = pick(col['width']); dpt = pick(col['depth'])
+        cx = nx + (pick(col.get('shift', 0)) * np.sign(hx - nx) if not front_view else 0)
+        dx = np.clip(np.abs(xx - cx) / w, 0, 1)
+        line = ny - pick(col.get('raise', 0)) + dpt * (1 - dx ** 2)
+        upper = np.isin(lab, [PARTS['chest'], PARTS['neck'], PARTS['head']])
+        reach = np.abs(xx - cx) < w * 1.8                  # past the scoop too, so the shoulders' edge is the body's
+        flat = ny - pick(col.get('raise', 0)) + dpt * (1 - np.clip(np.abs(xx - cx) / w, 0, 1) ** 2)
+        m |= upper & (yy >= flat) & reach & (yy > hy + 6)
+        m &= ~((yy < line) & (dx < 1))
+        m &= ~(np.isin(lab, [PARTS['head'], PARTS['neck']]) & ((yy < flat) | ~reach | (yy <= hy + 6)))
+        if col.get('band'):
+            band_px = (yy >= line) & (yy < line + col['band']) & (dx < 1)
     sl_ = recipe.get('sleeves')
     if sl_:
         # sleeves end part-way down each upper arm, on a curved hem
@@ -158,6 +184,7 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view):
     if n:
         sz = nd.sum(m, lb, range(1, n + 1))
         m &= np.isin(lb, [i + 1 for i, v in enumerate(sz) if v >= 300])
+    BAND[0] = band_px & m
     return m
 
 
@@ -199,7 +226,7 @@ def pinch_cut(lab, fr, bow, prefix='arm'):
     return cut
 
 
-def paint(mask, body, recipe, lab=None):
+def paint(mask, body, recipe, lab=None, band=None):
     """Flat cloth, lit by the body's own shading, with an ink outline."""
     col = np.array([int(recipe['colour'][i:i + 2], 16) for i in (1, 3, 5)], float)
     # light and shadow come from the body, but not its drawn lines (abs, the briefs' edge), which would
@@ -225,6 +252,8 @@ def paint(mask, body, recipe, lab=None):
     ow = recipe.get('outline', 3)
     edge = mask & ~nd.binary_erosion(mask, iterations=ow)
     rgb[edge] = (24, 18, 18)
+    if band is not None and band.any():
+        rgb[band & mask] *= recipe.get('collar', {}).get('band_shade', .8)
     seams = recipe.get('seams')
     if seams and lab is not None:
         # where two covered parts meet (a sleeve over the chest), draw the edge of the part in front
@@ -237,7 +266,10 @@ def paint(mask, body, recipe, lab=None):
             nb = np.roll(gid, sh, axis=(0, 1))
             edge2 |= (gid > 0) & (nb > 0) & (nb != gid)
         edge2 = nd.binary_dilation(edge2, iterations=1) & mask & nd.binary_erosion(mask, iterations=ow)
-        rgb[edge2] = (24, 18, 18)
+        # a soft fold, not an ink line: a darker shade of the cloth, feathered
+        soft = nd.gaussian_filter(edge2.astype(float), recipe.get("seam_blur", 1.5))
+        k_ = recipe.get('seam_strength', .22)
+        rgb *= (1 - k_ * np.clip(soft / max(soft.max(), 1e-6), 0, 1))[..., None] * mask[..., None] + (~mask)[..., None]
     keep = recipe.get('keep_lines')
     if keep:
         # carry the body's own drawn lines through the cloth (a thumb, the knuckles), as a darker shade of
@@ -260,19 +292,20 @@ def build(path):
     for d in ('right', 'down', 'up'):
         lab, ink, br = maps(d)
         body = np.asarray(Image.open(BASE.format(d)).convert('RGBA'))
-        masks = []
+        masks, bands = [], []
         for f in range(5):
             sl = slice(f * F, (f + 1) * F)
-            masks.append(frame_mask(lab[:, sl], ink[:, sl], br[:, sl], L[d][f], recipe, d not in SIDE))
-        m = np.hstack(masks)
+            masks.append(frame_mask(lab[:, sl], ink[:, sl], br[:, sl], L[d][f], recipe, d not in SIDE, d))
+            bands.append(BAND[0])
+        m = np.hstack(masks); bd = np.hstack(bands)
         result[d] = m
         Image.fromarray((m * 255).astype(np.uint8)).save(os.path.join(out, f'{d}_mask.png'))
-        Image.fromarray(paint(m, body, recipe, lab)).save(os.path.join(out, f'{d}_overlay.png'))
+        Image.fromarray(paint(m, body, recipe, lab, bd)).save(os.path.join(out, f'{d}_overlay.png'))
         if d == 'right':
             lm_, lb_ = mirror(m), mirror(body)
             result['left'] = lm_
             Image.fromarray((lm_ * 255).astype(np.uint8)).save(os.path.join(out, 'left_mask.png'))
-            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab))).save(os.path.join(out, 'left_overlay.png'))
+            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd))).save(os.path.join(out, 'left_overlay.png'))
     return result
 
 
