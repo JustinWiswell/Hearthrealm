@@ -4,6 +4,7 @@ For every frame it counts:
   briefs   cream briefs left showing (should be 0 for anything worn on the hips)
   gaps     patches of skin enclosed by the cloth: slivers and pinholes (should be 0)
   hands    cloth drawn over a hand or forearm (should be 0)
+  bare     for garments with no cuts (gloves): any of the parts it covers left showing
   fists    cloth on the reviewed reference map of forearms and fists (art/reference/arms). That
            map is frozen, so a later change to the body map that loses a fist still gets caught.
            False alarms a person has checked can be listed in tests/check_exceptions.json
@@ -24,7 +25,7 @@ recipe = json.load(open(os.path.join(ROOT, 'items', item + '.json')))
 built = os.path.join(ROOT, 'build', 'items', item)
 outdir = os.path.join(built, 'check'); os.makedirs(outdir, exist_ok=True)
 ARMS = [PARTS[f'arm{s}_{p}'] for s in 'AB' for p in ('fore', 'hand')]
-MIN = {'briefs': 20, 'gaps': 25, 'hands': 25, 'fists': 25}   # ignore single stray pixels at edges
+MIN = {'briefs': 20, 'gaps': 25, 'hands': 25, 'fists': 25, 'bare': 25}   # ignore single stray pixels at edges
 REF = {}
 EXC = json.load(open(os.path.join(ROOT, 'tests', 'check_exceptions.json')))['exceptions']
 bad = 0
@@ -42,16 +43,23 @@ for d in ('right', 'left', 'down', 'up'):
         ink = np.asarray(Image.open(os.path.join(MAPS, f'{d}_ink.png')))[:, sl] > 0
         enclosed = nd.binary_fill_holes(m) & ~m & (L > 0) & ~np.isin(L, ARMS)
         found['gaps'] = enclosed
-        found['hands'] = m & np.isin(L, ARMS) & ~nd.binary_dilation(ink, iterations=2)   # skin, not the outline
+        worn_on_arms = any(c.startswith('arm') for c in recipe['covers'])
+        if not worn_on_arms:                          # gloves and bracers are meant to be on the arms
+            found['hands'] = m & np.isin(L, ARMS) & ~nd.binary_dilation(ink, iterations=2)   # skin, not the outline
+        # everything the recipe says it covers is covered (cuffs and the waistband are cut on purpose)
+        if not recipe.get('cuffs') and not recipe.get('waist'):
+            want = np.isin(L, [PARTS[c] for c in recipe['covers']]) & ~nd.binary_dilation(ink, iterations=2)
+            found['bare'] = want & ~m
         # second opinion that does not move when the body map changes: the reviewed, frozen map of
         # forearms and fists in art/reference/arms. Cloth well inside it means a fist got covered.
-        ref = REF.get(d)
+        ref = REF.get(d) if not worn_on_arms else 0
         if ref is None:
             r = np.asarray(Image.open(os.path.join(ROOT, 'art', 'reference', 'arms', f'{"right" if d == "left" else d}_forearms_fists.png'))) > 127
             if d == 'left':
                 r = np.concatenate([r[:, i * F:(i + 1) * F][:, ::-1] for i in range(5)], 1)
             REF[d] = ref = nd.binary_erosion(r, iterations=3)
-        found['fists'] = m & ref[:, sl] & ~nd.binary_dilation(ink, iterations=2)
+        if not worn_on_arms:
+            found['fists'] = m & ref[:, sl] & ~nd.binary_dilation(ink, iterations=2)
         msgs = []
         for k, px in found.items():
             lb, n = nd.label(px)

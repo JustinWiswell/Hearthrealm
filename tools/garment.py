@@ -9,6 +9,8 @@ Recipe fields
   waist    {"above_briefs": px} also covers the belly up to this far above the top of the briefs
   cuffs    {"side": {"up": px, "bow": px}, "front": {...}}  the hem at each ankle: cut square
            across the shin, `up` px above the ankle landmark, curving `bow` px at the middle
+  grow_into {"parts": [...], "px": n}  also cover those parts up to n px from the covered area
+           (a glove's cuff riding up the forearm)
   colour, shade, outline  how to paint it (flat cloth shaded by the body's own light and dark,
            with an ink outline `outline` px wide around the edge)
 
@@ -55,6 +57,11 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view):
     m = np.isin(lab, covers)
     view = 'front' if front_view else 'side'
     pick = lambda v: v[view] if isinstance(v, dict) else v      # a value can differ for side and front views
+    grow = recipe.get('grow_into')
+    if grow:
+        # reach a little way onto neighbouring parts, e.g. a glove's cuff onto the forearm
+        near = nd.distance_transform_edt(~m)
+        m |= np.isin(lab, [PARTS[n] for n in grow['parts']]) & (near <= grow['px'])
     w = recipe.get('waist', {}).get('above_briefs')
     w = pick(w) if w is not None else None
     if w is not None and briefs.any():
