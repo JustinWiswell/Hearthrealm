@@ -35,5 +35,5 @@ Outputs: `build/items/<name>/<dir>_mask.png` and `<dir>_overlay.png` (5 frames o
 
 ## Known limits
 
-- Side-view arm points were re-placed on the 1024 art. Front/back arm points and all leg points are still the rougher originals; leg A/B can swap low on the legs. Gear that differs per leg (a single knee pad) will need better leg labels.
+- Arm points in every view were re-placed on the 1024 art (see `art/reference/arms/arm_points_*.png`). Leg points are still the rougher originals; leg A/B can swap low on the legs. Gear that differs per leg (a single knee pad) will need better leg labels.
 - The gear kit's own fist outlines (drawn at 256) are too rough to check against: they missed a covered fist and raised false alarms, which is why the reference map exists.
