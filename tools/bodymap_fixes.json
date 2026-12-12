@@ -217,6 +217,42 @@
    ],
    "to": "armA_fore",
    "skip_briefs": true
+  },
+  {
+   "dir": "right",
+   "frame": 1,
+   "note": "walk 2: the near arm's inner edge above the elbow, left of its drawn outline, is arm, not chest",
+   "polygon": [
+    [
+     496,
+     412
+    ],
+    [
+     518,
+     412
+    ],
+    [
+     528,
+     452
+    ],
+    [
+     532,
+     474
+    ],
+    [
+     520,
+     488
+    ],
+    [
+     496,
+     474
+    ]
+   ],
+   "from": [
+    "chest",
+    "belly"
+   ],
+   "to": "armA_fore"
   }
  ]
 }

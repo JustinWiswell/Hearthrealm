@@ -61,6 +61,7 @@ def hem_keep(fr, leg, up, bow, front_view):
 
 
 BAND = [None]
+NOLINE = [None]
 
 
 def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
@@ -106,6 +107,9 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
             hw = max((across[row].max() - across[row].min()) / 2, 18) if row.any() else 30.
             curve = (sl_.get('bow', 6) + .1 * hw) * (1 - np.clip(((across - mid) / hw) ** 2, 0, 1))
             m &= ~(up & (along > k0 + curve))
+        # close small notches where a sleeve's end meets the body
+        ups = np.isin(lab, [PARTS['armA_upper'], PARTS['armB_upper']])
+        m |= nd.binary_closing(m, iterations=5) & ups
     hem = recipe.get('hem')
     if hem and briefs.any():
         # the hem of a tunic or shirt: a curved line below the top of the briefs
@@ -184,7 +188,27 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
     if n:
         sz = nd.sum(m, lb, range(1, n + 1))
         m &= np.isin(lb, [i + 1 for i, v in enumerate(sz) if v >= 300])
+    # an arm left bare in front of the cloth keeps its own drawn outline: the cloth stops short of it
+    arms = [PARTS[f'arm{s}_{p}'] for s in 'AB' for p in ('upper', 'fore', 'hand')]
+    bare_arm = np.isin(lab, arms) & ~m
+    if bare_arm.any() and recipe.get('respect_arm_lines', True):
+        rim = nd.binary_dilation(bare_arm, iterations=4)
+        m &= ~(rim & nd.binary_dilation(ink, iterations=1))
+        m = nd.binary_opening(m, iterations=1)
+    # small islands of bare skin left between the cloth and an arm (where a sleeve ends against the body)
+    # are covered, so the edge stays clean
+    skin = (lab > 0) & ~m
+    lb, n = nd.label(skin)
+    if n:
+        ring = nd.binary_dilation(m, iterations=2)
+        for i, sl in enumerate(nd.find_objects(lb), 1):
+            comp = lb[sl] == i
+            if comp.sum() < 160:
+                edge_ = nd.binary_dilation(comp, iterations=1) & ~comp
+                if edge_.any() and ring[sl][edge_].mean() > .6:
+                    m[sl] |= comp
     BAND[0] = band_px & m
+    NOLINE[0] = nd.binary_dilation(bare_arm, iterations=7) if bare_arm.any() else np.zeros_like(m)
     return m
 
 
@@ -226,7 +250,7 @@ def pinch_cut(lab, fr, bow, prefix='arm'):
     return cut
 
 
-def paint(mask, body, recipe, lab=None, band=None):
+def paint(mask, body, recipe, lab=None, band=None, noline=None):
     """Flat cloth, lit by the body's own shading, with an ink outline."""
     col = np.array([int(recipe['colour'][i:i + 2], 16) for i in (1, 3, 5)], float)
     # light and shadow come from the body, but not its drawn lines (abs, the briefs' edge), which would
@@ -251,6 +275,16 @@ def paint(mask, body, recipe, lab=None, band=None):
     rgb = col * (1 - k + k * light)[..., None]
     ow = recipe.get('outline', 3)
     edge = mask & ~nd.binary_erosion(mask, iterations=ow)
+    if noline is not None:
+        # beside a bare arm: where the arm's own drawn outline runs along the cloth, that line is the edge;
+        # where it doesn't (the art had no line there), draw a thin crisp one so the arm stays sharp
+        lines_out = (body[..., :3].astype(int).sum(2) < 200) & ~mask & (body[..., 3] > 127)
+        has_line = nd.binary_dilation(lines_out, iterations=2)
+        beside = edge & noline
+        thin = beside & ~nd.binary_erosion(mask, iterations=2) & ~has_line
+        rgb[beside & ~thin] *= .8
+        rgb[thin] = (24, 18, 18)
+        edge &= ~noline
     rgb[edge] = (24, 18, 18)
     if band is not None and band.any():
         rgb[band & mask] *= recipe.get('collar', {}).get('band_shade', .8)
@@ -292,20 +326,20 @@ def build(path):
     for d in ('right', 'down', 'up'):
         lab, ink, br = maps(d)
         body = np.asarray(Image.open(BASE.format(d)).convert('RGBA'))
-        masks, bands = [], []
+        masks, bands, nols = [], [], []
         for f in range(5):
             sl = slice(f * F, (f + 1) * F)
             masks.append(frame_mask(lab[:, sl], ink[:, sl], br[:, sl], L[d][f], recipe, d not in SIDE, d))
-            bands.append(BAND[0])
-        m = np.hstack(masks); bd = np.hstack(bands)
+            bands.append(BAND[0]); nols.append(NOLINE[0])
+        m = np.hstack(masks); bd = np.hstack(bands); nl = np.hstack(nols)
         result[d] = m
         Image.fromarray((m * 255).astype(np.uint8)).save(os.path.join(out, f'{d}_mask.png'))
-        Image.fromarray(paint(m, body, recipe, lab, bd)).save(os.path.join(out, f'{d}_overlay.png'))
+        Image.fromarray(paint(m, body, recipe, lab, bd, nl)).save(os.path.join(out, f'{d}_overlay.png'))
         if d == 'right':
             lm_, lb_ = mirror(m), mirror(body)
             result['left'] = lm_
             Image.fromarray((lm_ * 255).astype(np.uint8)).save(os.path.join(out, 'left_mask.png'))
-            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd))).save(os.path.join(out, 'left_overlay.png'))
+            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd), mirror(nl))).save(os.path.join(out, 'left_overlay.png'))
     return result
 
 
