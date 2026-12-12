@@ -66,8 +66,9 @@ def segments(fr):
            (PARTS['belly'], tuple(neck + ax * .55), tuple(neck + ax * .85), 115),
            (PARTS['pelvis'], tuple(neck + ax * .85), tuple(neck + ax * 1.15), 110)]
     for s in 'AB':
-        sh, el, wr = [np.array(p, float) for p in fr['a' + s]]
-        hand = wr + (wr - el) * .5
+        pts = [np.array(p, float) for p in fr['a' + s]]
+        sh, el, wr = pts[:3]
+        hand = pts[3] if len(pts) > 3 else wr + (wr - el) * .5     # the knuckles, where they were placed
         seg += [(PARTS[f'arm{s}_upper'], tuple(sh), tuple(el), 50), (PARTS[f'arm{s}_fore'], tuple(el), tuple(wr), 42),
                 (PARTS[f'arm{s}_hand'], tuple(wr), tuple(hand), 48)]
         hp, kn, an, to = fr['l' + s]
@@ -83,7 +84,7 @@ def seg_dist(xx, yy, p0, p1):
 
 
 INK_COST = 60.0      # crossing one drawn line costs as much as walking 60 px of skin
-FIST_LIMIT = True
+FIST_LIMIT = False   # the kit fists are too rough; placed knuckle points do this job now
 FIST_REGIONS = False   # tried: landmarks are too rough to find fists by region; kept off
 KIT = os.path.join(ROOT, 'art', 'gear_kit', 'masks', '{}_{}_5x1_mask.png')
 
@@ -107,7 +108,7 @@ def seed_masks(fr, a, ink, briefs, kit, side_view):
         lo = .3 if '_thigh' in name else .45 if '_upper' in name else .2 if name == 'chest' else 0.
         p0, p1 = np.array(p0, float), np.array(p1, float)
         m = np.zeros((F, F), bool)
-        hi = .5 if name.endswith('_hand') else 1.   # the landmark tip can overshoot the fist
+        hi = (1. if len(fr['a' + name[3]]) > 3 else .5) if name.endswith('_hand') else 1.   # a guessed tip can overshoot the fist
         for t in np.linspace(lo, hi, int(np.hypot(*(p1 - p0)) / 2) + 2):
             x, y = (p0 + (p1 - p0) * t).round().astype(int)
             if 0 <= x < F and 0 <= y < F:
@@ -149,6 +150,13 @@ def seed_masks(fr, a, ink, briefs, kit, side_view):
     for L, m in seeds.items():
         if L >= 10:
             limbs |= nd.binary_dilation(m, iterations=10)
+    # nor may trunk seeds sit on an arm drawn across the body: keep them out of each arm's reach
+    for s_ in 'AB':
+        if side_view and s_ == 'B':
+            continue                                  # the far arm is behind the trunk
+        pts = [np.array(p, float) for p in fr['a' + s_]]
+        for (p0, p1), r in zip(zip(pts, pts[1:]), (50, 42, 48)):
+            limbs |= seg_dist(xx, yy, p0, p1) < r + 6
     for L in (PARTS['chest'], PARTS['belly'], PARTS['neck']):
         seeds[L] &= ~limbs
     count = sum(m.astype(np.uint8) for m in seeds.values())
@@ -230,6 +238,26 @@ def label_frame(rgba, fr, near, kit):
         other = A & ~hands
         idx = nd.distance_transform_edt(~other, return_distances=False, return_indices=True)
         lab[stray] = lab[idx[0][stray], idx[1][stray]]
+    # the elbow rule: upper arm and forearm meet at the elbow crease, on the line that splits the angle
+    # between the two arm bones (this is where a bracer or a sleeve cuff starts)
+    for s_ in 'AB':
+        sh, el, wr = [np.array(p, float) for p in fr['a' + s_][:3]]
+        u1 = (sh - el) / max(np.hypot(*(sh - el)), 1); u2 = (wr - el) / max(np.hypot(*(wr - el)), 1)
+        side = (xx - el[0]) * (u2[0] - u1[0]) + (yy - el[1]) * (u2[1] - u1[1])
+        up_, fo_ = PARTS[f'arm{s_}_upper'], PARTS[f'arm{s_}_fore']
+        arm = (lab == up_) | (lab == fo_)
+        lab[arm & (side > 0)] = fo_
+        lab[arm & (side <= 0)] = up_
+        # and the same at the wrist: forearm and fist meet on the line that splits the wrist's angle
+        pts = [np.array(p, float) for p in fr['a' + s_]]
+        if len(pts) > 3:
+            kn = pts[3]
+            v1 = (el - wr) / max(np.hypot(*(el - wr)), 1); v2 = (kn - wr) / max(np.hypot(*(kn - wr)), 1)
+            side2 = (xx - wr[0]) * (v2[0] - v1[0]) + (yy - wr[1]) * (v2[1] - v1[1])
+            ha_ = PARTS[f'arm{s_}_hand']
+            low = (lab == fo_) | (lab == ha_)
+            lab[low & (side2 > 0)] = ha_
+            lab[low & (side2 <= 0)] = fo_
     if near:                                          # side views: the far upper arm is behind the trunk
         lab[lab == PARTS['armB_upper']] = PARTS['chest']
     full = np.zeros((F, F), np.uint8); full[y0:y1, x0:x1] = lab
@@ -242,7 +270,15 @@ def label_frame(rgba, fr, near, kit):
         idx = nd.distance_transform_edt(~legs, return_distances=False, return_indices=True)
         full[stray] = full[idx[0][stray], idx[1][stray]]
     # the briefs are pelvis, except where a hand sits on them
-    full[briefs & ~nd.binary_dilation(np.isin(full, [12, 22]), iterations=2)] = PARTS['pelvis']
+    # the briefs are pelvis, except under a fist: a fist pixel close to the fist's own line keeps its label
+    # (knuckle highlights can be cream too); anything further out that is briefs-coloured is briefs
+    yy_, xx_ = np.mgrid[0:F, 0:F].astype(float)
+    core = np.zeros((F, F), bool)
+    for s_ in 'AB':
+        pts = [np.array(p, float) for p in fr['a' + s_]]
+        tip = pts[3] if len(pts) > 3 else pts[2] + (pts[2] - pts[1]) * .5
+        core |= (seg_dist(xx_, yy_, pts[2], tip) < 24) & (full == PARTS[f'arm{s_}_hand'])
+    full[briefs & ~core] = PARTS['pelvis']
     return full, ink, briefs
 
 
@@ -258,6 +294,7 @@ def build(dirs=('right', 'down', 'up')):
             lab, ink, br = label_frame(sheet[:, f * F:(f + 1) * F], L[d][f], NEAR[d], k)
             labs.append(lab); inks.append(ink); brs.append(br)
         lab, ink, br = np.hstack(labs), np.hstack(inks), np.hstack(brs)
+        BRIEFS_NOW[d] = br
         apply_fixes(d, lab)
         save(d, lab, ink, br, sheet)
         if d == 'right':                              # left is the mirror of right
@@ -265,6 +302,9 @@ def build(dirs=('right', 'down', 'up')):
                  mirror(ink), mirror(br), mirror(sheet))
     json.dump({'parts': PARTS, 'frames': FRAMES, 'frame_size': F, 'anchor': [512, 988]},
               open(os.path.join(OUT, 'parts.json'), 'w'), indent=1)
+
+
+BRIEFS_NOW = {}
 
 
 def apply_fixes(d, lab):
@@ -278,7 +318,10 @@ def apply_fixes(d, lab):
         ImageDraw.Draw(poly).polygon([tuple(p) for p in fx['polygon']], fill=1)
         inside = np.asarray(poly) > 0
         sl = lab[:, fx['frame'] * F:(fx['frame'] + 1) * F]
-        sl[inside & np.isin(sl, [PARTS[n] for n in fx['from']])] = PARTS[fx['to']]
+        hit = inside & np.isin(sl, [PARTS[n] for n in fx['from']])
+        if fx.get('skip_briefs'):                     # leave the briefs themselves alone
+            hit &= ~BRIEFS_NOW[d][:, fx['frame'] * F:(fx['frame'] + 1) * F]
+        sl[hit] = PARTS[fx['to']]
 
 
 def mirror(a):

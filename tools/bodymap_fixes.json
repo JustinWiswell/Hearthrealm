@@ -145,6 +145,78 @@
     "armB_fore"
    ],
    "to": "legA_thigh"
+  },
+  {
+   "dir": "right",
+   "frame": 1,
+   "note": "walk 2: the back of the near hand, between the briefs and the knuckles, is hand",
+   "polygon": [
+    [
+     536,
+     540
+    ],
+    [
+     560,
+     546
+    ],
+    [
+     586,
+     556
+    ],
+    [
+     600,
+     562
+    ],
+    [
+     600,
+     584
+    ],
+    [
+     536,
+     584
+    ]
+   ],
+   "from": [
+    "pelvis",
+    "legA_thigh",
+    "legB_thigh"
+   ],
+   "to": "armA_hand",
+   "skip_briefs": true
+  },
+  {
+   "dir": "right",
+   "frame": 1,
+   "note": "walk 2: the strip of forearm just left of the briefs is forearm, not belly",
+   "polygon": [
+    [
+     514,
+     456
+    ],
+    [
+     540,
+     456
+    ],
+    [
+     542,
+     508
+    ],
+    [
+     526,
+     508
+    ],
+    [
+     512,
+     488
+    ]
+   ],
+   "from": [
+    "belly",
+    "pelvis",
+    "chest"
+   ],
+   "to": "armA_fore",
+   "skip_briefs": true
   }
  ]
 }
