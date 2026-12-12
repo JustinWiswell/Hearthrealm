@@ -18,8 +18,8 @@ A single-player browser RPG inspired by The Realm Online, built as vanilla HTML/
 
 ## Playing it
 
-Open `game/hearthrealm.html` in Safari. The live builds are also published as Claude artifacts.
+Open https://justinwiswell.github.io/Hearthrealm/ in Safari: it opens the current art-pass build. The older main game is at `game/hearthrealm.html`.
 
 ## The art-pass build
 
-The art-pass game (artifact "Hearthrealm Art Pass", version 86) is about 10 MB, mostly embedded art, and couldn't be pulled into this repo from the artifact when the repo was set up. It gets committed to `game/artpass/` the next time it's rebuilt or republished.
+`game/artpass/hearthrealm_artpass.html` is the build published as the Claude artifact "Hearthrealm Art Pass". It's about 13 MB because all its art is embedded. Each published version is committed here as `Art Pass vN`.
