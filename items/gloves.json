@@ -2,10 +2,20 @@
   "name": "gloves",
   "slot": "hands",
   "layer": 10.6,
-  "covers": ["armA_hand", "armB_hand"],
-  "grow_into": {"parts": ["armA_fore", "armB_fore"], "px": 16},
-  "bulge": {"side": 1, "front": 1},
+  "covers": [
+    "armA_hand",
+    "armB_hand",
+    "armA_fore",
+    "armB_fore"
+  ],
+  "bulge": {
+    "side": 1,
+    "front": 1
+  },
   "colour": "#6b4a2e",
   "shade": 0.6,
-  "outline": 3
+  "outline": 3,
+  "cuff_at_pinch": {
+    "bow": 7
+  }
 }

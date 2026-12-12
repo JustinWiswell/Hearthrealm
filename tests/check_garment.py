@@ -27,6 +27,7 @@ outdir = os.path.join(built, 'check'); os.makedirs(outdir, exist_ok=True)
 ARMS = [PARTS[f'arm{s}_{p}'] for s in 'AB' for p in ('fore', 'hand')]
 MIN = {'briefs': 20, 'gaps': 25, 'hands': 25, 'fists': 25, 'bare': 25}   # ignore single stray pixels at edges
 REF = {}
+LMS_CACHE = {}
 EXC = json.load(open(os.path.join(ROOT, 'tests', 'check_exceptions.json')))['exceptions']
 bad = 0
 for d in ('right', 'left', 'down', 'up'):
@@ -48,8 +49,13 @@ for d in ('right', 'left', 'down', 'up'):
             found['hands'] = m & np.isin(L, ARMS) & ~nd.binary_dilation(ink, iterations=2)   # skin, not the outline
         # everything the recipe says it covers is covered (cuffs and the waistband are cut on purpose)
         if not recipe.get('cuffs') and not recipe.get('waist'):
-            want = np.isin(L, [PARTS[c] for c in recipe['covers']]) & ~nd.binary_dilation(ink, iterations=2)
-            found['bare'] = want & ~m
+            want = np.isin(L, [PARTS[c] for c in recipe['covers'] if not c.endswith('_fore') or not recipe.get('cuff_at_pinch')])
+            if recipe.get('cuff_at_pinch'):               # the fist must be covered up to the cuff's curved edge
+                from garment import pinch_cut
+                from landmarks import load as _load
+                LMS = LMS_CACHE.setdefault('lm', _load())
+                want &= ~pinch_cut(L, LMS[d][f], recipe['cuff_at_pinch'].get('bow', 6))
+            found['bare'] = want & ~m & ~nd.binary_dilation(ink, iterations=2)
         # second opinion that does not move when the body map changes: the reviewed, frozen map of
         # forearms and fists in art/reference/arms. Cloth well inside it means a fist got covered.
         ref = REF.get(d) if not worn_on_arms else 0

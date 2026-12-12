@@ -6,6 +6,8 @@ Gear is built from recipes, not painted frame by frame.
 
 Every pixel of every body frame (1024, right/down/up; left mirrors right) is labelled with the body part you can see there: head, neck, chest, belly, pelvis, and for each arm (A, B) upper / fore / hand, for each leg (A, B) thigh / shin / foot. Because the label is the *visible* part, anything in front of a covered part (a fist on the hip) keeps its own label, so gear never covers it.
 
+Glove rule: a glove cuff ends at the wrist's pinch point (the narrowest place between mid-forearm and the fist) and never covers forearm past it. The cuff edge is always curved: it meets the pinch at the arm's edges and dips toward the hand in the middle, more on wider cuffs. When a fist points at the viewer and there's no clear pinch, the placed wrist point is used.
+
 Arm split rule (what bracers, gloves and sleeves follow): the upper arm and forearm meet at the elbow crease, and the forearm and fist meet at the wrist. Each boundary is the line that splits the joint's angle, so it moves with the arm as it swings. Side views also carry a knuckle point per arm, so the fist ends where the drawn knuckles end.
 
 How: each part grows outward from seeds (its landmark line from `docs/walk_cycle.md`, plus the inside of the gear kit's hand-made silhouettes). Growing across the art's own ink lines is expensive, so boundaries follow the drawn outlines. The cream briefs count as pelvis. In side views arm A is the camera-side arm; the far arm's upper arm is hidden behind the trunk.

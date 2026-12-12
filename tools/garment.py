@@ -9,6 +9,7 @@ Recipe fields
   waist    {"above_briefs": px} also covers the belly up to this far above the top of the briefs
   cuffs    {"side": {"up": px, "bow": px}, "front": {...}}  the hem at each ankle: cut square
            across the shin, `up` px above the ankle landmark, curving `bow` px at the middle
+  cuff_at_pinch {"bow": px}  for arm gear: stop at each wrist's narrowest point, with a curved edge
   grow_into {"parts": [...], "px": n}  also cover those parts up to n px from the covered area
            (a glove's cuff riding up the forearm)
   colour, shade, outline  how to paint it (flat cloth shaded by the body's own light and dark,
@@ -57,6 +58,9 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view):
     m = np.isin(lab, covers)
     view = 'front' if front_view else 'side'
     pick = lambda v: v[view] if isinstance(v, dict) else v      # a value can differ for side and front views
+    cp = recipe.get('cuff_at_pinch')
+    if cp:
+        m &= ~pinch_cut(lab, fr, cp.get('bow', 6), cp.get('parts', 'arm'))
     grow = recipe.get('grow_into')
     if grow:
         # reach a little way onto neighbouring parts, e.g. a glove's cuff onto the forearm
@@ -118,6 +122,44 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view):
         sz = nd.sum(m, lb, range(1, n + 1))
         m &= np.isin(lb, [i + 1 for i, v in enumerate(sz) if v >= 300])
     return m
+
+
+def pinch_cut(lab, fr, bow, prefix='arm'):
+    """Everything on the elbow side of each wrist's pinch point: the narrowest place between the middle of
+    the forearm and the fist, measured across the arm. The cut curves: it sits exactly on the pinch at
+    the arm's edges and bows `bow` px toward the hand in the middle, so a cuff is never a straight line
+    and never reaches past the pinch."""
+    yy, xx = np.mgrid[0:F, 0:F].astype(float)
+    cut = np.zeros((F, F), bool)
+    for s in 'AB':
+        pts = [np.array(p, float) for p in fr['a' + s]]
+        el, wr = pts[1], pts[2]
+        kn = pts[3] if len(pts) > 3 else wr + (wr - el) * .5
+        arm = np.isin(lab, [PARTS[f'arm{s}_fore'], PARTS[f'arm{s}_hand']])
+        if not arm.any():
+            continue
+        u = (kn - el) / max(np.hypot(*(kn - el)), 1); v = np.array([-u[1], u[0]])
+        along = (xx - el[0]) * u[0] + (yy - el[1]) * u[1]
+        across = (xx - el[0]) * v[0] + (yy - el[1]) * v[1]
+        L_wr = (wr - el) @ u; L_kn = (kn - el) @ u
+        lo, hi = L_wr * .55, L_wr + (L_kn - L_wr) * .15
+        ks = np.arange(int(lo), int(hi) + 1)
+        widths = np.array([(arm & (np.abs(along - k) < .5)).sum() for k in ks], float)
+        if not len(ks) or widths.max() == 0:
+            continue
+        widths[widths == 0] = widths.max()             # hidden rows don't count as narrow
+        sm = np.convolve(widths, np.ones(5) / 5, mode='same')
+        k0 = ks[int(np.argmin(sm))]
+        hand = lab == PARTS[f'arm{s}_hand']
+        if hand.any() and (hand & (along < k0)).sum() > .2 * hand.sum():
+            k0 = L_wr          # no clear pinch (a fist coming toward the viewer): use the placed wrist
+        row = arm & (np.abs(along - k0) < 1.5)
+        mid = np.median(across[row]) if row.any() else 0.
+        hw = max((across[row].max() - across[row].min()) / 2, 18) if row.any() else 24.
+        depth = bow + .15 * hw                         # wider cuffs curve more, so none reads as straight
+        curve = depth * (1 - np.clip(((across - mid) / hw) ** 2, 0, 1))
+        cut |= arm & (along < k0 + curve)
+    return cut
 
 
 def paint(mask, body, recipe):
