@@ -1,0 +1,36 @@
+# Paper-doll gear pipeline
+
+Gear is built from recipes, not painted frame by frame.
+
+## 1. Body-part maps (`tools/bodymap.py`)
+
+Every pixel of every body frame (1024, right/down/up; left mirrors right) is labelled with the body part you can see there: head, neck, chest, belly, pelvis, and for each arm (A, B) upper / fore / hand, for each leg (A, B) thigh / shin / foot. Because the label is the *visible* part, anything in front of a covered part (a fist on the hip) keeps its own label, so gear never covers it.
+
+How: each part grows outward from seeds (its landmark line from `docs/walk_cycle.md`, plus the inside of the gear kit's hand-made silhouettes). Growing across the art's own ink lines is expensive, so boundaries follow the drawn outlines. The cream briefs count as pelvis. In side views arm A is the camera-side arm; the far arm's upper arm is hidden behind the trunk.
+
+Corrections the automatic pass gets wrong go in `tools/bodymap_fixes.json` as small labelled polygons, each with a note.
+
+Outputs: `build/bodymap/<dir>_labels.png` (label ids, see `parts.json`), `_ink`, `_briefs`, and `_preview.png` to check by eye.
+
+## 2. Garment recipes (`items/<name>.json`, built by `tools/garment.py`)
+
+A recipe lists the parts a garment covers and how its edges are cut: waistband height above the briefs, cuff height above each ankle (side and front views separately), how far the cloth may bulge past the skin, cloth across the crotch, colour and outline. Changing a colour or a cuff height is a one-line edit; a new garment is a new file.
+
+Outputs: `build/items/<name>/<dir>_mask.png` and `<dir>_overlay.png` (5 frames of 1024, aligned to the body), plus `walk.gif` to review on a phone.
+
+## 3. Checks (`tests/`)
+
+- `check_garment.py <name>` fails if briefs show, skin is enclosed by cloth, or cloth covers a hand or forearm, and saves close-ups of each failure.
+- `compare_masks.py` and `sheet.py` compare a rebuilt garment with an approved one.
+
+## Rebuild everything
+
+    python3 -I tools/bodymap.py
+    python3 -I tools/garment.py items/trousers.json
+    python3 -I tests/check_garment.py trousers
+
+## Known limits
+
+- Landmarks are approximate, especially side-view walk 2; leg A/B can swap low on the legs. Gear that differs per leg (a single knee pad) will need better leg labels.
+- In side walk 3/4 the far forearm is partly labelled as chest. Trousers don't care; bracers will.
+- Back-view walk 3: a small wedge of hip skin shows beside the fist (the approved trousers have it too).

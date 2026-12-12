@@ -1,0 +1,62 @@
+"""Check a built garment for the mistakes we kept finding by eye.
+
+For every frame it counts:
+  briefs   cream briefs left showing (should be 0 for anything worn on the hips)
+  gaps     patches of skin enclosed by the cloth: slivers and pinholes (should be 0)
+  hands    cloth drawn over a hand or forearm (should be 0)
+and writes close-ups of any frame that fails to build/items/<name>/check/.
+
+Run: python3 -I tests/check_garment.py trousers        (exit code 1 if anything fails)
+"""
+import os, sys, json
+import numpy as np
+from PIL import Image
+from scipy import ndimage as nd
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from bodymap import PARTS, F, BASE, OUT as MAPS
+
+item = sys.argv[1]
+recipe = json.load(open(os.path.join(ROOT, 'items', item + '.json')))
+built = os.path.join(ROOT, 'build', 'items', item)
+outdir = os.path.join(built, 'check'); os.makedirs(outdir, exist_ok=True)
+ARMS = [PARTS[f'arm{s}_{p}'] for s in 'AB' for p in ('fore', 'hand')]
+MIN = {'briefs': 20, 'gaps': 25, 'hands': 25}          # ignore single stray pixels at edges
+bad = 0
+for d in ('right', 'left', 'down', 'up'):
+    lab = np.asarray(Image.open(os.path.join(MAPS, f'{d}_labels.png')))
+    br = np.asarray(Image.open(os.path.join(MAPS, f'{d}_briefs.png'))) > 0
+    mask = np.asarray(Image.open(os.path.join(built, f'{d}_mask.png'))) > 127
+    body = np.asarray(Image.open(os.path.join(MAPS, f'{d}_labels.png'))) > 0
+    for f in range(5):
+        sl = slice(f * F, (f + 1) * F)
+        m, L, B = mask[:, sl], lab[:, sl], br[:, sl]
+        found = {}
+        if 'pelvis' in recipe['covers']:
+            found['briefs'] = B & ~m
+        enclosed = nd.binary_fill_holes(m) & ~m & (L > 0) & ~np.isin(L, ARMS)
+        found['gaps'] = enclosed
+        ink = np.asarray(Image.open(os.path.join(MAPS, f'{d}_ink.png')))[:, sl] > 0
+        found['hands'] = m & np.isin(L, ARMS) & ~nd.binary_dilation(ink, iterations=2)   # skin, not the outline
+        msgs = []
+        for k, px in found.items():
+            lb, n = nd.label(px)
+            sizes = nd.sum(px, lb, range(1, n + 1)) if n else []
+            big = [int(v) for v in sizes if v >= MIN[k]]
+            if big:
+                msgs.append(f'{k}: {len(big)} patch(es), {sum(big)} px')
+                ys, xs = np.where(np.isin(lb, [i + 1 for i, v in enumerate(sizes) if v >= MIN[k]]))
+                cy, cx = int(ys.mean()), int(xs.mean())
+                bodyim = Image.open(BASE.format(d) if d != 'left' else BASE.format('right')).convert('RGBA')
+                if d == 'left':
+                    bodyim = Image.fromarray(np.concatenate([np.asarray(bodyim)[:, i * F:(i + 1) * F][:, ::-1] for i in range(5)], 1))
+                im = Image.new('RGBA', (F, F), (106, 138, 74, 255)); im.alpha_composite(bodyim.crop((f * F, 0, (f + 1) * F, F)))
+                ov = np.zeros((F, F, 4), np.uint8); ov[m] = (63, 81, 132, 230); ov[np.isin(lb, [i + 1 for i, v in enumerate(sizes) if v >= MIN[k]])] = (255, 0, 255, 255)
+                im.alpha_composite(Image.fromarray(ov))
+                box = (max(cx - 110, 0), max(cy - 110, 0), min(cx + 110, F), min(cy + 110, F))
+                im.crop(box).resize((440, 440), Image.NEAREST).convert('RGB').save(os.path.join(outdir, f'{d}_{f + 1}_{k}.png'))
+        if msgs:
+            bad += 1
+            print(f'FAIL {d} frame {f + 1}: ' + '; '.join(msgs))
+print('all frames pass' if not bad else f'{bad} frame(s) need attention')
+sys.exit(1 if bad else 0)

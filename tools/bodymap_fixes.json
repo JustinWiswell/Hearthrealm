@@ -1,0 +1,8 @@
+{
+  "about": "Hand corrections to the automatic body-part maps. Each fix relabels the pixels inside a polygon (1024 frame coordinates) that currently carry one of the 'from' labels. Frames count from 0 (walk_01). Left is rebuilt from right, so fixes for right apply to left too.",
+  "fixes": [
+    {"dir": "right", "frame": 1, "note": "walk 2: the buttock behind the hanging forearm is hip, not arm",
+     "polygon": [[478,540],[492,532],[505,560],[512,585],[522,612],[500,640],[480,640],[475,600],[470,570]],
+     "from": ["armA_upper", "armA_fore", "armA_hand"], "to": "pelvis"}
+  ]
+}

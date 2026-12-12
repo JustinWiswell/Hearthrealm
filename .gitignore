@@ -1,0 +1,4 @@
+# scratch renders from checking work; the real outputs live in build/bodymap and build/items/<name>/
+/build/*.png
+/build/items/*/check/
+__pycache__/

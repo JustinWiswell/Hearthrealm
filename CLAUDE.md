@@ -10,6 +10,10 @@ Read `docs/dev_instructions.md` and `docs/walk_cycle.md` before touching charact
 - Keep approved art. New versions go beside the old ones or replace them in a commit that says so; never silently overwrite approved art.
 - The developer works only on iPhone: send previews as images or GIFs, and keep downloads to files that open on a phone.
 
+## Building gear
+
+Gear comes from recipes: see `docs/paperdoll_pipeline.md`. Rebuild with `tools/bodymap.py`, `tools/garment.py items/<name>.json`, and run `tests/check_garment.py <name>` before showing or shipping a garment. Fix wrong body labels in `tools/bodymap_fixes.json`, never by patching one garment.
+
 ## Process rules
 
 - When the developer gives feedback or notes, propose options before changing anything.

@@ -1,0 +1,36 @@
+{
+  "name": "trousers",
+  "slot": "legs",
+  "layer": 10.3,
+  "covers": [
+    "pelvis",
+    "legA_thigh",
+    "legA_shin",
+    "legB_thigh",
+    "legB_shin"
+  ],
+  "waist": {
+    "above_briefs": {
+      "side": 8,
+      "front": 14
+    }
+  },
+  "cuffs": {
+    "side": {
+      "up": 22,
+      "bow": 6
+    },
+    "front": {
+      "up": 60,
+      "bow": 6
+    }
+  },
+  "colour": "#3f5184",
+  "shade": 0.55,
+  "outline": 3,
+  "crotch_bridge": 120,
+  "bulge": {
+    "side": 0,
+    "front": 2
+  }
+}

@@ -1,0 +1,33 @@
+{
+ "parts": {
+  "head": 1,
+  "neck": 2,
+  "chest": 3,
+  "belly": 4,
+  "pelvis": 5,
+  "armA_upper": 10,
+  "armA_fore": 11,
+  "armA_hand": 12,
+  "armB_upper": 20,
+  "armB_fore": 21,
+  "armB_hand": 22,
+  "legA_thigh": 30,
+  "legA_shin": 31,
+  "legA_foot": 32,
+  "legB_thigh": 40,
+  "legB_shin": 41,
+  "legB_foot": 42
+ },
+ "frames": [
+  "walk_01",
+  "walk_02",
+  "walk_03",
+  "walk_04",
+  "idle_05"
+ ],
+ "frame_size": 1024,
+ "anchor": [
+  512,
+  988
+ ]
+}
