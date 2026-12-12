@@ -12,6 +12,7 @@ Recipe fields
   cuff_at_pinch {"bow": px}  for arm gear: stop at each wrist's narrowest point, with a curved edge
   grow_into {"parts": [...], "px": n}  also cover those parts up to n px from the covered area
            (a glove's cuff riding up the forearm)
+  keep_lines {"dark": n, "strength": k}  redraw the body's own lines (thumb, knuckles) inside the cloth
   colour, shade, outline  how to paint it (flat cloth shaded by the body's own light and dark,
            with an ink outline `outline` px wide around the edge)
 
@@ -172,6 +173,13 @@ def paint(mask, body, recipe):
     ow = recipe.get('outline', 3)
     edge = mask & ~nd.binary_erosion(mask, iterations=ow)
     rgb[edge] = (24, 18, 18)
+    keep = recipe.get('keep_lines')
+    if keep:
+        # carry the body's own drawn lines through the cloth (a thumb, the knuckles), as a darker shade of
+        # the cloth so they read as folds of the glove, not as skin
+        ink = (body[..., :3].astype(int).sum(2) < keep.get('dark', 260)) & (body[..., 3] > 127)
+        inner = ink & nd.binary_erosion(mask, iterations=ow + 1)
+        rgb[inner] = rgb[inner] * keep.get('strength', .45)
     out = np.zeros(mask.shape + (4,), np.uint8)
     out[..., :3] = np.clip(rgb, 0, 255); out[..., 3] = mask * 255
     return out

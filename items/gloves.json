@@ -17,5 +17,9 @@
   "outline": 3,
   "cuff_at_pinch": {
     "bow": 7
+  },
+  "keep_lines": {
+    "dark": 260,
+    "strength": 0.45
   }
 }
