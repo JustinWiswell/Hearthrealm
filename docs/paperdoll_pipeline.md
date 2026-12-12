@@ -33,4 +33,3 @@ Outputs: `build/items/<name>/<dir>_mask.png` and `<dir>_overlay.png` (5 frames o
 
 - Landmarks are approximate, especially side-view walk 2; leg A/B can swap low on the legs. Gear that differs per leg (a single knee pad) will need better leg labels.
 - In side walk 3/4 the far forearm is partly labelled as chest. Trousers don't care; bracers will.
-- Back-view walk 3: a small wedge of hip skin shows beside the fist (the approved trousers have it too).
