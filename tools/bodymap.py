@@ -122,7 +122,7 @@ def seed_masks(fr, a, ink, briefs, kit, side_view):
     def side(m, ka, kb):
         da = np.hypot(xx - ka[0], yy - ka[1]); db = np.hypot(xx - kb[0], yy - kb[1])
         return m & (da <= db), m & (db < da)
-    gA, gB = side(inner(kit['gloves']), fr['aA'][2], fr['aB'][2])
+    gA, gB = side(nd.binary_erosion(kit['gloves'], iterations=24), fr['aA'][2], fr['aB'][2])   # the kit's fists spill past the drawn ones: use only their core
     sA, sB = side(inner(kit['shoulders']), fr['aA'][0], fr['aB'][0])
     bA, bB = side(inner(kit['boots']), fr['lA'][2], fr['lB'][2])
     seeds[PARTS['armA_hand']] |= gA; seeds[PARTS['armB_hand']] |= gB

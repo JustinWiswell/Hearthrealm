@@ -115,6 +115,36 @@
     "legA_thigh"
    ],
    "to": "armB_hand"
+  },
+  {
+   "dir": "down",
+   "frame": 1,
+   "note": "front walk 2: the strip of thigh just right of the left fist is thigh, not hand",
+   "polygon": [
+    [
+     403,
+     584
+    ],
+    [
+     432,
+     584
+    ],
+    [
+     432,
+     642
+    ],
+    [
+     403,
+     642
+    ]
+   ],
+   "from": [
+    "armA_hand",
+    "armA_fore",
+    "armB_hand",
+    "armB_fore"
+   ],
+   "to": "legA_thigh"
   }
  ]
 }

@@ -1,0 +1,4 @@
+{
+  "about": "Reviewed false alarms. Each entry lets one check on one frame of one item report up to max_px without failing, because a person looked and the garment is right there. A bigger problem on the same frame still fails.",
+  "exceptions": []
+}

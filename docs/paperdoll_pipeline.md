@@ -21,6 +21,8 @@ Outputs: `build/items/<name>/<dir>_mask.png` and `<dir>_overlay.png` (5 frames o
 ## 3. Checks (`tests/`)
 
 - `check_garment.py <name>` fails if briefs show, skin is enclosed by cloth, or cloth covers a hand or forearm, and saves close-ups of each failure.
+- It also checks every frame against `art/reference/arms/`: a reviewed, frozen map of the forearms and fists. The body map can change as it's improved; the reference doesn't, so a change that loses a fist under cloth is still caught. Refresh the reference only after reviewing a new one by eye.
+- `tests/check_exceptions.json` lists false alarms a person has looked at and accepted, each with a pixel limit and a note.
 - `compare_masks.py` and `sheet.py` compare a rebuilt garment with an approved one.
 
 ## Rebuild everything
@@ -32,4 +34,5 @@ Outputs: `build/items/<name>/<dir>_mask.png` and `<dir>_overlay.png` (5 frames o
 ## Known limits
 
 - Landmarks are approximate, especially side-view walk 2; leg A/B can swap low on the legs. Gear that differs per leg (a single knee pad) will need better leg labels.
+- The gear kit's own fist outlines (drawn at 256) are too rough to check against: they missed a covered fist and raised false alarms, which is why the reference map exists.
 - In side walk 3/4 the far forearm is partly labelled as chest. Trousers don't care; bracers will.

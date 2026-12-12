@@ -4,6 +4,9 @@ For every frame it counts:
   briefs   cream briefs left showing (should be 0 for anything worn on the hips)
   gaps     patches of skin enclosed by the cloth: slivers and pinholes (should be 0)
   hands    cloth drawn over a hand or forearm (should be 0)
+  fists    cloth on the reviewed reference map of forearms and fists (art/reference/arms). That
+           map is frozen, so a later change to the body map that loses a fist still gets caught.
+           False alarms a person has checked can be listed in tests/check_exceptions.json
 and writes close-ups of any frame that fails to build/items/<name>/check/.
 
 Run: python3 -I tests/check_garment.py trousers        (exit code 1 if anything fails)
@@ -21,7 +24,9 @@ recipe = json.load(open(os.path.join(ROOT, 'items', item + '.json')))
 built = os.path.join(ROOT, 'build', 'items', item)
 outdir = os.path.join(built, 'check'); os.makedirs(outdir, exist_ok=True)
 ARMS = [PARTS[f'arm{s}_{p}'] for s in 'AB' for p in ('fore', 'hand')]
-MIN = {'briefs': 20, 'gaps': 25, 'hands': 25}          # ignore single stray pixels at edges
+MIN = {'briefs': 20, 'gaps': 25, 'hands': 25, 'fists': 25}   # ignore single stray pixels at edges
+REF = {}
+EXC = json.load(open(os.path.join(ROOT, 'tests', 'check_exceptions.json')))['exceptions']
 bad = 0
 for d in ('right', 'left', 'down', 'up'):
     lab = np.asarray(Image.open(os.path.join(MAPS, f'{d}_labels.png')))
@@ -34,15 +39,29 @@ for d in ('right', 'left', 'down', 'up'):
         found = {}
         if 'pelvis' in recipe['covers']:
             found['briefs'] = B & ~m
+        ink = np.asarray(Image.open(os.path.join(MAPS, f'{d}_ink.png')))[:, sl] > 0
         enclosed = nd.binary_fill_holes(m) & ~m & (L > 0) & ~np.isin(L, ARMS)
         found['gaps'] = enclosed
-        ink = np.asarray(Image.open(os.path.join(MAPS, f'{d}_ink.png')))[:, sl] > 0
         found['hands'] = m & np.isin(L, ARMS) & ~nd.binary_dilation(ink, iterations=2)   # skin, not the outline
+        # second opinion that does not move when the body map changes: the reviewed, frozen map of
+        # forearms and fists in art/reference/arms. Cloth well inside it means a fist got covered.
+        ref = REF.get(d)
+        if ref is None:
+            r = np.asarray(Image.open(os.path.join(ROOT, 'art', 'reference', 'arms', f'{"right" if d == "left" else d}_forearms_fists.png'))) > 127
+            if d == 'left':
+                r = np.concatenate([r[:, i * F:(i + 1) * F][:, ::-1] for i in range(5)], 1)
+            REF[d] = ref = nd.binary_erosion(r, iterations=3)
+        found['fists'] = m & ref[:, sl] & ~nd.binary_dilation(ink, iterations=2)
         msgs = []
         for k, px in found.items():
             lb, n = nd.label(px)
             sizes = nd.sum(px, lb, range(1, n + 1)) if n else []
             big = [int(v) for v in sizes if v >= MIN[k]]
+            allowed = next((e['max_px'] for e in EXC if e['item'] == item and e['dir'] == d
+                            and e['frame'] == f + 1 and e['check'] == k), None)
+            if big and allowed is not None and sum(big) <= allowed:
+                print(f'ok   {d} frame {f + 1}: {k} {sum(big)} px (reviewed exception)')
+                continue
             if big:
                 msgs.append(f'{k}: {len(big)} patch(es), {sum(big)} px')
                 ys, xs = np.where(np.isin(lb, [i + 1 for i, v in enumerate(sizes) if v >= MIN[k]]))
