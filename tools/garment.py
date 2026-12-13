@@ -154,6 +154,8 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
         m &= ~((yy < line) & trunk & ~briefs)
         m |= briefs & np.isin(lab, [PARTS['pelvis']])               # the briefs are always covered
     br = recipe.get('crotch_bridge')
+    if isinstance(br, dict):                            # per view: {"side": px, "front": px}
+        br = br['front' if front_view else 'side']
     if br:
         # cloth spans the gap between the legs, from the crotch down `br` px
         pel = np.where(np.isin(lab, [PARTS['pelvis']]))

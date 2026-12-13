@@ -49,3 +49,5 @@ Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sl
 - The gear kit's own fist outlines (drawn at 256) are too rough to check against: they missed a covered fist and raised false alarms, which is why the reference map exists.
 
 **Hems and the briefs check.** A hem's `level` (0-1) takes out that much of the hips' tilt so it hangs flatter. Anything covering the pelvis must hide the briefs on its own, unless its recipe says `"hides_briefs": false`: a top worn over trousers, like the hip-length tunic. Then the trousers' own check covers the briefs.
+
+**Crotch fill.** `crotch_bridge` fills the gap between the legs below the crotch, in px; it can be one number or per view (`{"side": 20, "front": 120}`). The trousers use a small fill in the side view so no triangle of cloth hangs between the legs, and a full one in the front and back views.

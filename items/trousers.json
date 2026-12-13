@@ -28,7 +28,10 @@
   "colour": "#3f5184",
   "shade": 0.55,
   "outline": 3,
-  "crotch_bridge": 120,
+  "crotch_bridge": {
+    "side": 20,
+    "front": 120
+  },
   "bulge": {
     "side": 0,
     "front": 2
