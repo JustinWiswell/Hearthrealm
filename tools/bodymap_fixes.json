@@ -431,6 +431,42 @@
     "armB_fore"
    ],
    "to": "belly"
+  },
+  {
+   "dir": "right",
+   "frame": 4,
+   "note": "idle: the far arm's upper arm shows past the front of the torso just above the elbow; it is arm, not chest",
+   "polygon": [
+    [
+     568,
+     410
+    ],
+    [
+     586,
+     404
+    ],
+    [
+     600,
+     412
+    ],
+    [
+     612,
+     430
+    ],
+    [
+     612,
+     472
+    ],
+    [
+     566,
+     472
+    ]
+   ],
+   "from": [
+    "chest",
+    "belly"
+   ],
+   "to": "armB_upper"
   }
  ]
 }
