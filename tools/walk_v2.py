@@ -1,5 +1,7 @@
 """Walk V2 (side view): new walk 3 = walk 1's lower body (briefs and legs) + walk 3's upper body (torso, head, arms).
-Walk 4 = walk 2 (the two passing frames of a 4-frame walk are the same pose). Walks 1, 2 and idle unchanged.
+In walk 3 the line between the thighs is redrawn (redraw_line) so the trailing leg is in front: the far leg is the
+one stepping forward. Walk 4 = walk 2 for now (its legs still need swapping: see the commit log).
+Walks 1, 2 and idle unchanged.
 Writes art/walk_v2/base_right_5x1_1024.png (V1 stays in art/gear_kit/base_1024).
 
     python3 tools/walk_v2.py
@@ -75,12 +77,105 @@ def new_walk3(sheet, labels):
     return out
 
 
+def seg_t_d(xx, yy, p0, p1):
+    p0, p1 = np.array(p0, float), np.array(p1, float); d = p1 - p0; L2 = max((d ** 2).sum(), 1e-6)
+    t = ((xx - p0[0]) * d[0] + (yy - p0[1]) * d[1]) / L2
+    tc = np.clip(t, 0, 1)
+    dist = np.hypot(xx - (p0[0] + tc * d[0]), yy - (p0[1] + tc * d[1]))
+    return t, dist
+
+
+def bring_forward(img, lab, top_ids, bottom_ids, segs, ink_rgb=(38, 24, 18), line=4):
+    """Where leg `top` passes behind leg `bottom`, put it in front: along each of its segments (p0, p1), the
+    hidden part is estimated as a tapered shape sized from its visible part; inside it, the bottom leg's
+    outline is erased (filled from the skin around it) and the top leg's outline is drawn across.
+    Returns the new image and the area now belonging to the top leg."""
+    import cv2
+    import scipy.ndimage as nd
+    out = img.copy()
+    yy, xx = np.mgrid[0:F, 0:F].astype(float)
+    top = np.isin(lab, top_ids); bottom = np.isin(lab, bottom_ids)
+    ink = img[..., :3].astype(int).sum(2) < 200
+    region = np.zeros((F, F), bool)
+    for p0, p1 in segs:
+        t, dist = seg_t_d(xx, yy, p0, p1)
+        # the segment's half-width along its length, from the visible part (its outer edge)
+        edge = top & ~nd.binary_erosion(top, iterations=2) & (t >= 0) & (t <= 1)
+        bins = np.linspace(0, 1, 7); w = []
+        for a, b in zip(bins, bins[1:]):
+            m = edge & (t >= a) & (t < b)
+            w.append(np.percentile(dist[m], 85) if m.sum() > 20 else np.nan)
+        w = np.array(w); ok = ~np.isnan(w)
+        if not ok.any():
+            continue
+        w = np.interp(np.arange(len(w)), np.where(ok)[0], w[ok])
+        wt = np.interp(np.clip(t, 0, 1), (bins[:-1] + bins[1:]) / 2, w)
+        shape = (dist <= wt) & (t >= -.05) & (t <= 1.05)
+        region |= shape & bottom
+    if not region.any():
+        return out, region
+    # erase the bottom leg's outline inside the region (and a little around it), filled from the skin nearby
+    erase = (nd.binary_dilation(region, iterations=2) & ink & bottom)
+    rgb = np.ascontiguousarray(out[..., :3])
+    rgb = cv2.inpaint(rgb, erase.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA)
+    out[..., :3] = rgb
+    # the top leg's outline across the bottom leg: the region's edge where it lies on the bottom leg
+    owned = region | top
+    rim = owned & ~nd.binary_erosion(owned, iterations=line) & nd.binary_dilation(region, iterations=line) & bottom
+    rim &= ~nd.binary_dilation(~(img[..., 3] > 127), iterations=1)       # not on the silhouette itself
+    soft = nd.gaussian_filter(rim.astype(float), .7)
+    k = np.clip(soft * 1.6, 0, 1)[..., None]
+    out[..., :3] = (out[..., :3] * (1 - k) + np.array(ink_rgb) * k).astype(np.uint8)
+    return out, region
+
+
+def redraw_line(img, erase, keep_below, curve, ink_rgb=(38, 24, 18), width=4):
+    """Erase the drawn line inside the box `erase` ((x0,y0),(x1,y1)), filling from the skin around it, then draw
+    a new line along the cubic curve through 4 control points."""
+    import cv2
+    out = img.copy()
+    (x0, y0), (x1, y1) = erase
+    import scipy.ndimage as nd
+    # the line and its soft edge (darker than the skin around it)
+    lum = img[..., :3].astype(int).sum(2)
+    ink = (lum < 330) & (img[..., 3] > 127)
+    box = np.zeros((F, F), bool); box[y0:min(y1, keep_below), x0:x1] = True
+    core = (lum < 200) & (img[..., 3] > 127) & box        # the line itself
+    hole = (nd.binary_dilation(core, iterations=3) | (ink & box)) & box   # with its highlight and soft edge
+    rgb = np.ascontiguousarray(out[..., :3])
+    out[..., :3] = cv2.inpaint(rgb, (hole * 255).astype(np.uint8), 7, cv2.INPAINT_TELEA)
+    p = np.array(curve, float); t = np.linspace(0, 1, 60)[:, None]
+    pts = ((1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t ** 2 * p[2] + t ** 3 * p[3])
+    layer = np.zeros((F * 4, F * 4), np.uint8)      # drawn at 4x and reduced, for a smooth edge
+    q = np.round(pts * 4).astype(np.int32)
+    for i in range(len(q) - 1):                      # tapered at the top end, like the art's own lines
+        w = max(1, int(round(width * 4 * min(1, .35 + 1.3 * i / len(q)))))
+        cv2.line(layer, tuple(map(int, q[i])), tuple(map(int, q[i + 1])), 255, w, cv2.LINE_AA)
+    k = cv2.resize(layer, (F, F), interpolation=cv2.INTER_AREA).astype(float)[..., None] / 255
+    k *= (img[..., 3:4] > 127)
+    out[..., :3] = (out[..., :3] * (1 - k) + np.array(ink_rgb) * k).astype(np.uint8)
+    return out
+
+
 def main():
     sheet = np.asarray(Image.open(V1).convert('RGBA'))
     labels = np.asarray(Image.open(LABELS))
     frames = [sheet[:, f * F:(f + 1) * F] for f in range(5)]
-    frames[2] = new_walk3(sheet, labels)
-    frames[3] = frames[1].copy()
+    from bodymap import load
+    lm = load()['right']
+    legA = [v for k, v in PARTS.items() if k.startswith('legA')]
+    legB = [v for k, v in PARTS.items() if k.startswith('legB')]
+    # walk 3: walk 1's legs, with the trailing leg (A) now in front of the forward leg (B) at the thighs
+    w3 = new_walk3(sheet, labels)
+    # the line between the thighs runs from the crotch (452,578) to where the legs part (503,655). In walk 1 it
+    # carries on into the forward thigh's lower edge, so that thigh reads as in front. Redrawn so it arrives along
+    # the trailing thigh's front edge (heading down-left from the parting), the trailing thigh is in front.
+    frames[2] = redraw_line(w3, erase=((440, 584), (514, 652)), keep_below=652,
+                            curve=[(452, 578), (462, 606), (518, 622), (503, 655)])
+    # walk 4: walk 2's legs, with the lifted leg (A) now passing in front of the standing leg (B)
+    l2 = labels[:, F:2 * F]
+    hip, knee, ankle, toe = lm[1]['lA']
+    frames[3] = frames[1].copy()      # (walk 4's crossing: next)
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(np.hstack(frames)).save(os.path.join(OUT, 'base_right_5x1_1024.png'))
     print('wrote', os.path.join(OUT, 'base_right_5x1_1024.png'))
