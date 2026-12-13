@@ -35,9 +35,5 @@
   "bulge": {
     "side": 0,
     "front": 2
-  },
-  "keep_lines": {
-    "dark": 200,
-    "strength": 0.7
   }
 }

@@ -54,7 +54,7 @@
       "back": 8
     },
     "raise": {
-      "side": 4,
+      "side": 9,
       "front": 2,
       "back": 4
     },
@@ -62,11 +62,17 @@
       "side": 12,
       "front": 0
     },
-    "band": 7,
-    "band_shade": 0.75
+    "band": 11,
+    "band_shade": 0.78,
+    "rib": {
+      "highlight": 1.22,
+      "line": 0.22
+    },
+    "reach": 2.6
   },
   "soften": 8,
   "seam_strength": 0.14,
   "seam_blur": 3.5,
-  "hides_briefs": false
+  "hides_briefs": false,
+  "joint_px": 85
 }

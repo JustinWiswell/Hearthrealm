@@ -69,7 +69,7 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
     view = 'front' if front_view else 'side'
     pick = lambda v: (v['back'] if d == 'up' and 'back' in v else v[view]) if isinstance(v, dict) else v   # per-view values
     col = recipe.get('collar')
-    band_px = np.zeros((F, F), bool)
+    band_px = np.full((F, F), -1.0)                  # collar band: 0 at its top edge to 1 at its bottom, -1 outside
     if col:
         # a neckline: a smooth curve across the neck, below its base; everything above it is bare and the
         # neck below it is covered, so the edge follows the curve, not the art's neck line
@@ -81,13 +81,14 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
         dx = np.clip(np.abs(xx - cx) / w, 0, 1)
         line = ny - pick(col.get('raise', 0)) + dpt * (1 - dx ** 2)
         upper = np.isin(lab, [PARTS['chest'], PARTS['neck'], PARTS['head']])
-        reach = np.abs(xx - cx) < w * 1.8                  # past the scoop too, so the shoulders' edge is the body's
+        reach = np.abs(xx - cx) < w * col.get('reach', 1.8)   # past the scoop too, so the shoulders' edge is the body's
         flat = ny - pick(col.get('raise', 0)) + dpt * (1 - np.clip(np.abs(xx - cx) / w, 0, 1) ** 2)
         m |= upper & (yy >= flat) & reach & (yy > hy + 6)
         m &= ~((yy < line) & (dx < 1))
         m &= ~(np.isin(lab, [PARTS['head'], PARTS['neck']]) & ((yy < flat) | ~reach | (yy <= hy + 6)))
         if col.get('band'):
-            band_px = (yy >= line) & (yy < line + col['band']) & (dx < 1)
+            inb = (yy >= line) & (yy < line + col['band']) & (dx < 1)
+            band_px = np.where(inb, (yy - line) / col['band'], -1.0)
     sl_ = recipe.get('sleeves')
     if sl_:
         # sleeves end part-way down each upper arm, on a curved hem
@@ -240,7 +241,7 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
                 mine = np.isin(lab[sl][comp], covers).mean() > .5     # only a part this garment covers
                 if mine and touch.sum() >= 8 and touch.mean() > .6:
                     m[sl] |= comp
-    BAND[0] = band_px & m
+    BAND[0] = np.where(m, band_px, -1.0)
     if hem and briefs.any():
         # the edge cleanups above can add a few pixels back beside an arm: the hem stays where it was cut
         m &= ~hem_floor
@@ -379,8 +380,16 @@ def paint(mask, body, recipe, lab=None, band=None, layer=None, joint=None, nearu
     # the far arm's cloth sits behind the body: a shade darker
     rgb[mask & (layer == 1)] *= recipe.get('far_shade', .85)
     rgb[edge] = (24, 18, 18)
-    if band is not None and band.any():
-        rgb[band & mask] *= recipe.get('collar', {}).get('band_shade', .8)
+    if band is not None and (band >= 0).any():
+        cl = recipe.get('collar', {})
+        inb = (band >= 0) & mask
+        rgb[inb] *= cl.get('band_shade', .8)
+        if cl.get('rib'):
+            # a sewn neckband: a soft highlight just under its top edge and a thin dark line along its bottom edge
+            hi = inb & (band > .2) & (band < .45)
+            rgb[hi] *= cl['rib'].get('highlight', 1.22)
+            lo = inb & (band >= 1 - cl['rib'].get('line', .22))
+            rgb[lo] = rgb[lo] * .45 + np.array([24, 18, 18]) * .55
     seams = recipe.get('seams')
     if seams and lab is not None:
         # where two covered parts meet (a sleeve over the chest), draw the edge of the part in front

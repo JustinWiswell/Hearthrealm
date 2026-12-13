@@ -51,3 +51,7 @@ Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sl
 **Hems and the briefs check.** A hem's `level` (0-1) takes out that much of the hips' tilt so it hangs flatter. Anything covering the pelvis must hide the briefs on its own, unless its recipe says `"hides_briefs": false`: a top worn over trousers, like the hip-length tunic. Then the trousers' own check covers the briefs.
 
 **Crotch fill.** `crotch_bridge` fills the gap between the legs below the crotch, in px; it can be one number or per view (`{"side": 20, "front": 120}`). The trousers use a small fill in the side view so no triangle of cloth hangs between the legs, and a full one in the front and back views.
+
+**Collar band.** `collar.band` is the neckband's depth in px; `collar.rib` (`highlight`, `line`) draws it as a sewn band, with a soft highlight under its top edge and a thin dark line along its bottom edge. `collar.reach` (x the neckline's width, default 1.8) is how far past the scoop the neckline sets the edge; wide enough that the switch to the body's own edge happens off the shoulders.
+
+**Lines inside cloth.** `keep_lines` carries the body's drawn lines through the cloth as folds. The gloves use it (thumbs, knuckles); the trousers don't, so the briefs' edges and muscle lines don't show through them.
