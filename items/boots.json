@@ -33,5 +33,5 @@
     "px": 9,
     "shade": 0.5
   },
-  "leg_seam": true
+  "carry_contours": true
 }

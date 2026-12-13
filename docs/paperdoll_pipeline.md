@@ -59,3 +59,13 @@ Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sl
 **Boots** (`items/boots.json`). `boot_top` cuts each leg partway up its shin (`up` px above the ankle, square across the shin in side views, level in front and back views). `smooth` blurs the outline so the toes don't show, `sole` darkens a band along the bottom edge, and `leg_seam` draws an outline where one leg's boot meets the other's (a boot crossing in front of the other). They're drawn over the trousers, so the trouser legs read as tucked in. The check for boots requires everything below the boot top to be covered (15 px of slack for the smoothed edge), from the leg points rather than foot labels, since the body map often labels the foot as shin.
 
 **Unlabelled pixels.** Any drawn pixel the body map's growth doesn't reach takes the label of its nearest labelled neighbour (only walk 4's Gemini legs had any: 854 px).
+
+### Crossing legs: `carry_contours` and the crossings check
+
+`"carry_contours": true` (boots, trousers) carries the art's own leg lines through the garment, so a leg passing in front
+of the other stays readable. `leg_contours()` in `tools/garment.py` finds the dark lines inside the leg area that join the
+silhouette outline (pieces of 120 px or more, nothing within 16 px of the briefs). The garment draws them as an even 3 px
+line along the middle of the art's line, not at its full width, since the art's line widens into shadow where legs touch.
+
+`tests/check_garment.py` has a **crossings** check: along the middle of every such line inside the garment (away from its
+outline), the garment must show a dark line within 3 px. It fails boots built without `carry_contours`.

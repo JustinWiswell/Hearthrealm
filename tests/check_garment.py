@@ -5,6 +5,8 @@ For every frame it counts:
   gaps     patches of skin enclosed by the cloth: slivers and pinholes (should be 0)
   hands    cloth drawn over a hand or forearm (should be 0)
   bare     for garments with no cuts (gloves): any of the parts it covers left showing; for boots, any of the feet
+  crossings  the art's leg contour lines (a leg drawn in front of the other, the line between the feet) that
+           fall inside the garment must show on it as a dark line, so crossing legs stay readable
   fists    cloth on the reviewed reference map of forearms and fists (art/reference/arms). That
            map is frozen, so a later change to the body map that loses a fist still gets caught.
            False alarms a person has checked can be listed in tests/check_exceptions.json
@@ -25,9 +27,11 @@ recipe = json.load(open(os.path.join(ROOT, 'items', item + '.json')))
 built = os.path.join(ROOT, 'build', 'items', item)
 outdir = os.path.join(built, 'check'); os.makedirs(outdir, exist_ok=True)
 ARMS = [PARTS[f'arm{s}_{p}'] for s in 'AB' for p in ('fore', 'hand')]
-MIN = {'briefs': 20, 'gaps': 25, 'hands': 25, 'fists': 25, 'bare': 25}   # ignore single stray pixels at edges
+MIN = {'briefs': 20, 'gaps': 25, 'hands': 25, 'fists': 25, 'bare': 25, 'crossings': 25}   # ignore single stray pixels at edges
 REF = {}
 LMS_CACHE = {}
+BODY_CACHE = {}
+OVER_CACHE = {}
 EXC = json.load(open(os.path.join(ROOT, 'tests', 'check_exceptions.json')))['exceptions']
 bad = 0
 for d in ('right', 'left', 'down', 'up'):
@@ -76,6 +80,24 @@ for d in ('right', 'left', 'down', 'up'):
                 mine = legpx & (dist[leg] <= dist[other])
                 want |= mine & ~hem_keep(fr_, leg, bt['up'] - 15, -bt.get('bow', 6), fv)
             found['bare'] = want & ~m & ~nd.binary_dilation(ink, iterations=2)
+        # crossing legs stay readable: where the art draws a leg's contour inside the garment, the garment shows a
+        # dark line there too (within 3 px): darker than the cloth around it, or the outline colour
+        if np.isin(L, [PARTS[k] for k in PARTS if k.startswith('leg')]).any() and any(c.startswith('leg') for c in recipe['covers']):
+            from garment import leg_contours
+            bodyf = BODY_CACHE.setdefault(d, np.asarray(Image.open(BASE_BY_DIR.get('right' if d == 'left' else d, BASE.format('right' if d == 'left' else d))).convert('RGBA')))
+            bf = bodyf[:, f * F:(f + 1) * F]
+            if d == 'left':
+                bf = bodyf[:, f * F:(f + 1) * F][:, ::-1]
+            cont = leg_contours(bf, L, br[:, sl] if br is not None else None)
+            # the line's centre path, not its full width: the garment may draw it thinner than the art does
+            from skimage.morphology import skeletonize
+            req = skeletonize(cont) & nd.binary_erosion(m, iterations=recipe.get('outline', 3) + 2)
+            if req.any():
+                ov = OVER_CACHE.setdefault(d, np.asarray(Image.open(os.path.join(built, f'{d}_overlay.png')).convert('RGBA')))
+                o = ov[:, sl, :3].astype(float).mean(2)
+                local = nd.uniform_filter(np.where(m, o, 0), 21) / np.maximum(nd.uniform_filter(m.astype(float), 21), 1e-3)
+                dark = m & ((o < .62 * local) | (o < 40))
+                found['crossings'] = req & ~nd.binary_dilation(dark, iterations=3)
         # second opinion that does not move when the body map changes: the reviewed, frozen map of
         # forearms and fists in art/reference/arms. Cloth well inside it means a fist got covered.
         ref = REF.get(d) if not worn_on_arms else 0

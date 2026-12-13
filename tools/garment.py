@@ -14,6 +14,8 @@ Recipe fields
            `up` px above its ankle, square across the shin (level in front/back views)
   smooth   px: blur the outline (no toes showing through)
   sole     {"px": px, "shade": 0-1}: a darker band along the bottom edge
+  carry_contours  true: draw the art's leg contours (a leg in front of the other, the line between the feet)
+           through the cloth as outline (see leg_contours), so crossing legs stay readable
   hem      {"below_briefs_top": px, "bow": px, "level": 0-1}  a shirt or tunic's lower edge, curved; level flattens the hips' tilt
   seams    {"group": [parts], ...}  a soft fold where covered groups meet (a sleeve over the chest)
   collar   {"width": px, "depth": px, "raise": px, "shift": px, "band": px}  a curved neckline below the
@@ -62,6 +64,26 @@ def hem_keep(fr, leg, up, bow, front_view):
     across = (xx - c[0]) * -axis[1] + (yy - c[1]) * axis[0]
     curve = bow * (1 - np.clip((across / 60) ** 2, 0, 1))   # the middle of the cuff dips a little
     return along < curve
+
+
+def leg_contours(body, lab, briefs=None, min_px=120):
+    """The art's own leg contour lines inside the figure: long drawn lines that branch off the outer outline,
+    within the legs, such as the edge of a leg drawn in front of the other, or the line between the feet. Short
+    floating marks (toes, creases, muscles) and the briefs' edges are left out."""
+    a = body[..., 3] > 127
+    ink = (body[..., :3].astype(int).sum(2) < 200) & a
+    outer = ink & nd.binary_dilation(~a, iterations=10)         # the silhouette's own outline (it's 6-8 px thick)
+    inner = ink & ~outer
+    inner &= lab >= 30                                          # lines of the legs only (not a fist resting on one)
+    if briefs is not None:
+        inner &= ~nd.binary_dilation(briefs, iterations=16)       # the briefs' edges are not leg contours
+    lb, n = nd.label(inner, structure=np.ones((3, 3)))
+    if not n:
+        return inner
+    touch = nd.binary_dilation(outer, iterations=2)
+    keep = [i + 1 for i, (z, t) in enumerate(zip(nd.sum(inner, lb, range(1, n + 1)), nd.maximum(touch, lb, range(1, n + 1))))
+            if z >= min_px and t]
+    return np.isin(lb, keep)
 
 
 BAND = [None]
@@ -331,7 +353,7 @@ def pinch_cut(lab, fr, bow, prefix='arm'):
     return cut
 
 
-def paint(mask, body, recipe, lab=None, band=None, layer=None, joint=None, nearup=None):
+def paint(mask, body, recipe, lab=None, band=None, layer=None, joint=None, nearup=None, contours=None):
     """Flat cloth, lit by the body's own shading, with an ink outline. Painted as layers, back to front (far
     arm, body, near arm: see layers()): each layer's edge is drawn where it is in front of something, so the
     body's edge runs over the far arm, and the near arm's sleeve keeps its edge over the body."""
@@ -432,6 +454,14 @@ def paint(mask, body, recipe, lab=None, band=None, layer=None, joint=None, nearu
         inl = ink_ & nd.binary_erosion(nearup & mask, iterations=ow + 2)
         k2 = np.clip(nd.gaussian_filter(inl.astype(float), .8) * 2, 0, 1)
         rgb *= (1 - (1 - ns.get('lines', .7)) * k2)[..., None]
+    if contours is not None and contours.any():
+        # the art's own leg contours (a leg drawn in front of the other, the line between the feet) carried
+        # through the cloth as outline, so crossing legs stay readable
+        # drawn as an even line along the middle of the art's line (where legs touch, the art's line widens into a
+        # dark shadow, which would read as a heavy bar)
+        from skimage.morphology import skeletonize
+        thin = nd.binary_dilation(skeletonize(contours), iterations=1)
+        rgb[thin & nd.binary_erosion(mask, iterations=1)] = (24, 18, 18)
     if recipe.get('leg_seam') and lab is not None:
         # where one leg's garment meets the other's (a boot crossing in front of the other), an outline between them
         la = np.isin(lab, [PARTS['legA_thigh'], PARTS['legA_shin'], PARTS['legA_foot']])
@@ -471,7 +501,7 @@ def build(path):
     for d in ('right', 'down', 'up'):
         lab, ink, br = maps(d)
         body = np.asarray(Image.open(BASE_BY_DIR.get(d, BASE.format(d))).convert('RGBA'))
-        masks, bands, lays, joints, nups = [], [], [], [], []
+        masks, bands, lays, joints, nups, conts = [], [], [], [], [], []
         near = json.load(open(os.path.join(MAPS, 'parts.json'))).get('near', {}).get(d, [None] * 5)
         yy, xx = np.mgrid[0:F, 0:F]
         for f in range(5):
@@ -482,15 +512,17 @@ def build(path):
             sh = L[d][f]['a' + near[f]][0] if near[f] else (-999, -999)
             joints.append(np.hypot(xx - sh[0], yy - sh[1]) < recipe.get('joint_px', 60))
             nups.append(bicep(lab[:, sl], L[d][f], near[f]))
-        m = np.hstack(masks); bd = np.hstack(bands); ly = np.hstack(lays); jt = np.hstack(joints); nu = np.hstack(nups)
+            conts.append(leg_contours(body[:, sl], lab[:, sl], br[:, sl]) if recipe.get('carry_contours')
+                         else np.zeros((F, F), bool))
+        m = np.hstack(masks); bd = np.hstack(bands); ly = np.hstack(lays); jt = np.hstack(joints); nu = np.hstack(nups); ct = np.hstack(conts)
         result[d] = m
         Image.fromarray((m * 255).astype(np.uint8)).save(os.path.join(out, f'{d}_mask.png'))
-        Image.fromarray(paint(m, body, recipe, lab, bd, ly, jt, nu)).save(os.path.join(out, f'{d}_overlay.png'))
+        Image.fromarray(paint(m, body, recipe, lab, bd, ly, jt, nu, ct)).save(os.path.join(out, f'{d}_overlay.png'))
         if d == 'right':
             lm_, lb_ = mirror(m), mirror(body)
             result['left'] = lm_
             Image.fromarray((lm_ * 255).astype(np.uint8)).save(os.path.join(out, 'left_mask.png'))
-            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd), mirror(ly), mirror(jt), mirror(nu))).save(os.path.join(out, 'left_overlay.png'))
+            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd), mirror(ly), mirror(jt), mirror(nu), mirror(ct))).save(os.path.join(out, 'left_overlay.png'))
     return result
 
 

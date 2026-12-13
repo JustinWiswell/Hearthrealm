@@ -35,5 +35,6 @@
   "bulge": {
     "side": 0,
     "front": 2
-  }
+  },
+  "carry_contours": true
 }
