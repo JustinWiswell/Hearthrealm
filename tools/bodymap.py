@@ -33,6 +33,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = os.path.join(ROOT, 'art', 'gear_kit', 'base_1024', 'base_{}_5x1_1024.png')
 # the side view uses walk V2 (tools/walk_v2.py); front and back are still V1
 BASE_BY_DIR = {'right': os.path.join(ROOT, 'art', 'walk_v2', 'base_right_5x1_1024.png')}
+if os.environ.get('HR_WALK_V1'):                  # label the V1 art instead (tools/walk_v2.py builds from those labels)
+    BASE_BY_DIR = {}
 OUT = os.path.join(ROOT, 'build', 'bodymap')
 F = 1024
 

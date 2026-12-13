@@ -1,7 +1,7 @@
 """Walk V2 (side view): new walk 3 = walk 1's lower body (briefs and legs) + walk 3's upper body (torso, head, arms).
-In walk 3 the line between the thighs is redrawn (redraw_line) so the trailing leg is in front: the far leg is the
-one stepping forward. Walk 4 = walk 2's upper body (torso, head, arms, briefs) over legs drawn by Gemini from
-our pose guide (art/walk_v2/gemini/): the far leg stands, the near leg passes in front of it.
+Both new frames get legs drawn by Gemini from our pose guides (art/walk_v2/gemini/), joined under our upper body:
+walk 3's far leg reaches forward (behind, darker) while the near leg trails in front; walk 4's far leg stands
+while the near leg passes in front of it.
 Walks 1, 2 and idle unchanged.
 Writes art/walk_v2/base_right_5x1_1024.png (V1 stays in art/gear_kit/base_1024).
 
@@ -16,11 +16,11 @@ from bodymap import PARTS
 F = 1024
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 V1 = os.path.join(ROOT, 'art/gear_kit/base_1024/base_right_5x1_1024.png')
-LABELS = os.path.join(ROOT, 'build/bodymap/right_labels.png')   # labels of the V1 frames
+LABELS = os.path.join(ROOT, 'art/walk_v2/v1_right_labels.png')   # labels of the V1 frames (HR_WALK_V1=1 tools/bodymap.py)
 OUT = os.path.join(ROOT, 'art/walk_v2')
 
 
-def new_walk3(sheet, labels):
+def new_walk3(sheet, labels, with_legs=True):
     w1, l1 = sheet[:, 0:F], labels[:, 0:F]
     w3, l3 = sheet[:, 2 * F:3 * F], labels[:, 2 * F:3 * F]
     legs = np.isin(l1, [v for k, v in PARTS.items() if k.startswith('leg')])
@@ -38,7 +38,11 @@ def new_walk3(sheet, labels):
     # walk 3: arm B is the near arm (forward, across the chest), arm A the far arm (behind the body)
     far, near = arm('A'), arm('B')
     trunk3 = np.isin(l3, [PARTS[k] for k in ('head', 'neck', 'chest', 'belly', 'pelvis')]) & above
+    if not with_legs:                                  # no hips from walk 3 (its labels count part of its old leg as hip)
+        trunk3 = np.isin(l3, [PARTS[k] for k in ('head', 'neck', 'chest', 'belly')]) & above
     out = np.zeros_like(w1)
+    if not with_legs:                                  # the upper body only, with walk 1's briefs
+        lower = pelvis
     for layer, src in ((far, w3), (trunk3, w3), (lower, w1), (near, w3)):
         out[layer] = src[layer]
     # small gaps left where the two frames meet: filled from walk 1, then walk 3
@@ -159,9 +163,10 @@ def redraw_line(img, erase, keep_below, curve, ink_rgb=(38, 24, 18), width=4):
 
 
 GEMINI_W4 = os.path.join(ROOT, 'art/walk_v2/gemini/3_gemini_walk4.jpg')
+GEMINI_W3 = os.path.join(ROOT, 'art/walk_v2/gemini/6_gemini_walk3.jpg')
 
 
-def gemini_legs(path, ref):
+def gemini_legs(path, ref, fit=None):
     """The figure from a Gemini image on magenta, keyed out and scaled/placed so its head top and feet match `ref`."""
     import cv2
     g = np.asarray(Image.open(path).convert('RGB')).astype(float)
@@ -171,7 +176,7 @@ def gemini_legs(path, ref):
     rgb = (g - (1 - alpha[..., None]) * np.array([255, 0, 255])) / np.maximum(alpha[..., None], 1e-3)
     rgb = np.clip(rgb, 0, 255)
     ys, xs = np.where(alpha > .5)
-    ra = ref[..., 3] > 127; rys, rxs = np.where(ra)
+    ra = (fit if fit is not None else ref)[..., 3] > 127; rys, rxs = np.where(ra)   # scaled to a full figure
     k = (rys.max() - rys.min()) / (ys.max() - ys.min())
     M = np.array([[k, 0, rxs.min() - xs.min() * k], [0, k, rys.min() - ys.min() * k]])
     rgba = np.dstack([rgb, alpha * 255]).astype(np.float32)
@@ -191,12 +196,15 @@ def gemini_legs(path, ref):
     return out, M
 
 
-def new_walk4(sheet, labels):
+def with_gemini_legs(w2, l2, path, name, upper=None, skin_ref=None, fit=None, trim_hips=True):
+    """Frame `w2` (labels `l2`) with its legs replaced by the legs of a Gemini drawing on magenta: lined up by the
+    briefs, only the legs taken (Gemini's own briefs and hips stay out), skin tone matched, the join inked."""
     import scipy.ndimage as nd
-    w2, l2 = sheet[:, F:2 * F], labels[:, F:2 * F]
-    gem, _ = gemini_legs(GEMINI_W4, w2)
+    gem, _ = gemini_legs(path, w2, fit)
     legs2 = np.isin(l2, [v for k, v in PARTS.items() if k.startswith('leg')])
-    upper = (w2[..., 3] > 127) & ~legs2
+    if upper is None:
+        upper = (w2[..., 3] > 127) & ~legs2
+    skin_src, skin_mask = skin_ref if skin_ref is not None else (w2, legs2)
     # Gemini's legs: below the top of walk 2's briefs, wherever walk 2's upper body isn't
     pel = l2 == PARTS['pelvis']
     waist = np.where(pel.any(1))[0].min() + 20
@@ -211,19 +219,26 @@ def new_walk4(sheet, labels):
         pieces = np.isin(lbc, [i + 1 for i, z in enumerate(sizes) if z >= 20])   # front and back of the briefs
         cream = nd.binary_fill_holes(nd.binary_dilation(pieces, iterations=10))
     # around the briefs, walk 2's own pixels (its briefs and buttock stay whole); Gemini's legs start below
-    upper |= (w2[..., 3] > 127) & cream & ~nd.binary_dilation(legs2 & ~cream, iterations=0)
-    lower = (gem[..., 3] > 127) & ~upper & (yy > waist) & ~cream
+    upper |= (w2[..., 3] > 127) & cream & ~legs2
+    # where our frame has nothing in that margin (its legs were taken out), Gemini's thigh tops fill it
+    core = nd.binary_dilation(pieces, iterations=2) if nc else np.zeros_like(cream)
+    raw_cream = (gem[..., 3] > 127) & (gi[..., 0] > 205) & (gi[..., 1] > 185) & (gi[..., 2] > 160) & (np.abs(gi[..., 0] - gi[..., 1]) < 45)
+    core |= nd.binary_dilation(raw_cream, iterations=2)          # every bit of Gemini's briefs, however small
+    lower = (gem[..., 3] > 127) & ~upper & (yy > waist) & ~(cream & ((w2[..., 3] > 127) | core))
     # near the briefs, walk 2's silhouette is the edge: Gemini's hips sit a little further back
-    lower &= ~((yy < waist + 95) & ~nd.binary_dilation(w2[..., 3] > 127, iterations=2))
+    if trim_hips:                                  # (only where our frame still has its own hips to give the edge)
+        lower &= ~((yy < waist + 95) & ~nd.binary_dilation(w2[..., 3] > 127, iterations=2))
     lower = nd.binary_opening(lower, iterations=2) | (lower & (yy > waist + 140))   # no thin spikes at the join
     lbl, nl = nd.label(lower)                      # and no loose scraps
     if nl:
         sizes = nd.sum(lower, lbl, range(1, nl + 1))
-        lower = np.isin(lbl, [i + 1 for i, z in enumerate(sizes) if z >= 150])
+        # only pieces of leg that reach down to the feet (no stray lines from the rest of Gemini's drawing)
+        lower = np.isin(lbl, [i + 1 for i, z in enumerate(sizes) if z >= 150 and (lbl[900:] == i + 1).any()])
     # skin tone: match Gemini's leg colour to walk 2's legs
-    ref_px = w2[legs2 & (w2[..., :3].astype(int).sum(2) > 300)][:, :3].astype(float)
+    ref_px = skin_src[skin_mask & (skin_src[..., :3].astype(int).sum(2) > 300)][:, :3].astype(float)
     src_px = gem[lower & (gem[..., :3].astype(int).sum(2) > 300)][:, :3].astype(float)
-    gain = np.median(ref_px, 0) / np.maximum(np.median(src_px, 0), 1)
+    # matched on the lighter skin (75th percentile): the far leg is darker on purpose, and must stay so
+    gain = np.percentile(ref_px, 75, axis=0) / np.maximum(np.percentile(src_px, 75, axis=0), 1)
     gem = gem.copy(); gem[..., :3] = np.clip(gem[..., :3] * gain, 0, 255).astype(np.uint8)
     out = np.zeros_like(w2)
     out[lower] = gem[lower]
@@ -233,8 +248,35 @@ def new_walk4(sheet, labels):
     band = np.abs(yy - waist) < 80
     closed = nd.binary_closing(a, iterations=3) & band & ~a
     out[closed] = (38, 24, 18, 255)
-    print('walk 4: skin gain', np.round(gain, 3))
+    # small enclosed holes left at the join (where only Gemini's briefs were): filled from the colours around them
+    import cv2
+    a = out[..., 3] > 127
+    holes = nd.binary_fill_holes(a) & ~a
+    lbh, nh = nd.label(holes)
+    fill = np.zeros_like(a)
+    for i in range(1, nh + 1):
+        h = lbh == i
+        if h.sum() < 3000:
+            fill |= h
+    if fill.any():
+        # pinholes along an outline take the outline's colour; a bigger pocket takes the skin beside it
+        oi = out[..., :3].astype(int)
+        skin = a & (oi.sum(2) > 300) & ~((oi[..., 0] > 205) & (oi[..., 1] > 185) & (oi[..., 2] > 160))
+        for i in range(1, nh + 1):
+            h = (lbh == i) & fill
+            if not h.any():
+                continue
+            ring = nd.binary_dilation(h, iterations=8) & ~h
+            if h.sum() < 40 or not (ring & skin).any():
+                out[h] = (38, 24, 18, 255)
+            else:
+                out[h, :3] = np.median(out[ring & skin][:, :3], 0).astype(np.uint8); out[h, 3] = 255
+    print(name + ': skin gain', np.round(gain, 3), ' holes filled', int(fill.sum()), 'px')
     return out
+
+
+def new_walk4(sheet, labels):
+    return with_gemini_legs(sheet[:, F:2 * F], labels[:, F:2 * F], GEMINI_W4, 'walk 4')
 
 
 def main():
@@ -250,8 +292,14 @@ def main():
     # the line between the thighs runs from the crotch (452,578) to where the legs part (503,655). In walk 1 it
     # carries on into the forward thigh's lower edge, so that thigh reads as in front. Redrawn so it arrives along
     # the trailing thigh's front edge (heading down-left from the parting), the trailing thigh is in front.
-    frames[2] = redraw_line(w3, erase=((440, 584), (514, 652)), keep_below=652,
-                            curve=[(452, 578), (462, 606), (518, 622), (503, 655)])
+    # Gemini's legs (the far leg forward, behind and darker; the near leg trailing, in front) under walk 3's
+    # upper body with walk 1's briefs; walk 1's legs come out
+    top3 = new_walk3(sheet, labels, with_legs=False)
+    l1 = labels[:, 0:F]; legs1 = np.isin(l1, [v for k, v in PARTS.items() if k.startswith('leg')])
+    frames[2] = with_gemini_legs(top3, l1 * 0 + np.where(l1 == PARTS['pelvis'], l1, 0), GEMINI_W3, 'walk 3',
+                                 upper=top3[..., 3] > 127, skin_ref=(sheet[:, 0:F], legs1), fit=sheet[:, 0:F],
+                                 trim_hips=False)
+    frames[2] = np.roll(frames[2], -3, axis=0); frames[2][-3:] = 0        # feet on the ground line (989)
     # walk 4: walk 2's legs, with the lifted leg (A) now passing in front of the standing leg (B)
     l2 = labels[:, F:2 * F]
     hip, knee, ankle, toe = lm[1]['lA']
