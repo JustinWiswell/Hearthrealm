@@ -253,6 +253,136 @@
     "belly"
    ],
    "to": "armA_fore"
+  },
+  {
+   "dir": "right",
+   "frame": 2,
+   "note": "walk 3: the pec and the strip of abs in front of the forward bicep's front line are torso, not arm",
+   "polygon": [
+    [
+     563,
+     300
+    ],
+    [
+     559,
+     320
+    ],
+    [
+     563,
+     330
+    ],
+    [
+     567,
+     340
+    ],
+    [
+     571,
+     350
+    ],
+    [
+     573,
+     360
+    ],
+    [
+     575,
+     370
+    ],
+    [
+     575,
+     390
+    ],
+    [
+     571,
+     402
+    ],
+    [
+     600,
+     402
+    ],
+    [
+     660,
+     402
+    ],
+    [
+     660,
+     290
+    ]
+   ],
+   "from": [
+    "armB_upper"
+   ],
+   "to": "chest"
+  },
+  {
+   "dir": "right",
+   "frame": 3,
+   "note": "walk 4: the pec and the strip of abs in front of the forward bicep's front line are torso, not arm",
+   "polygon": [
+    [
+     567,
+     300
+    ],
+    [
+     562,
+     320
+    ],
+    [
+     561,
+     330
+    ],
+    [
+     565,
+     340
+    ],
+    [
+     569,
+     350
+    ],
+    [
+     571,
+     360
+    ],
+    [
+     575,
+     370
+    ],
+    [
+     575,
+     380
+    ],
+    [
+     573,
+     390
+    ],
+    [
+     571,
+     400
+    ],
+    [
+     569,
+     410
+    ],
+    [
+     579,
+     420
+    ],
+    [
+     600,
+     425
+    ],
+    [
+     660,
+     425
+    ],
+    [
+     660,
+     290
+    ]
+   ],
+   "from": [
+    "armB_upper"
+   ],
+   "to": "chest"
   }
  ]
 }

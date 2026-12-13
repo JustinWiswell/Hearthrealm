@@ -22,7 +22,9 @@ A recipe lists the parts a garment covers and how its edges are cut: waistband h
 
 Outputs: `build/items/<name>/<dir>_mask.png` and `<dir>_overlay.png` (5 frames of 1024, aligned to the body), plus `walk.gif` to review on a phone.
 
-Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sleeves`, `hem`, `seams`, `cuff_at_pinch`, `keep_lines`, `far_sleeve` (shade of the far arm's sleeve, default 0.82), `near_sleeve` (strength and blur of the fold under the near arm's sleeve), plus colour, shade, outline. In side views the far arm's sleeve is drawn a shade darker with the body's edge running over it, and the near arm's sleeve gets a soft fold along its underside, so the arm in front reads as in front. Cloth is shaded from the body's light, with the body's drawn lines and the briefs smoothed out so anatomy doesn't show through. Items so far: trousers, gloves, tunic.
+Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sleeves`, `hem`, `seams`, `cuff_at_pinch`, `keep_lines`, `far_shade` (default 0.85), `near_sleeve.strength` (default 0.5), `joint_px` (default 60), plus colour, shade, outline.
+
+**Layers.** In side views each garment is painted as three layers, back to front: the far arm, the body, the near arm (`layers()` in `tools/garment.py`, from the per-frame near arm). An edge is drawn wherever a layer is in front of something: the body's ink edge runs over the far arm, whether that arm is in a sleeve or bare, so the far arm reads as passing behind the body. The near arm's sleeve gets a soft fold along its edge over the body, except within `joint_px` of the shoulder, where it joins. Cloth on the far arm is a shade darker (`far_shade`). Front and back views are a single layer. This replaces the earlier per-case rules (far-sleeve line, underarm fold, forearm-sliver cover). Cloth is shaded from the body's light, with the body's drawn lines and the briefs smoothed out so anatomy doesn't show through. Items so far: trousers, gloves, tunic.
 
 ## In the game
 

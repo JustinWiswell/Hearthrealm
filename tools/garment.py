@@ -61,7 +61,6 @@ def hem_keep(fr, leg, up, bow, front_view):
 
 
 BAND = [None]
-NOLINE = [None]
 
 
 def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
@@ -193,8 +192,15 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
     bare_arm = np.isin(lab, arms) & ~m
     if bare_arm.any() and recipe.get('respect_arm_lines', True):
         rim = nd.binary_dilation(bare_arm, iterations=4)
-        m &= ~(rim & nd.binary_dilation(ink, iterations=1))
+        # the cloth stops at the arm's drawn line, and covers the torso right up to it: only the line and the
+        # arm itself stay bare (stopping a pixel short left a ragged strip of skin beside the line)
+        line = rim & nd.binary_dilation(ink, iterations=1) & (ink | np.isin(lab, arms))
+        m &= ~line
+        m |= rim & ~line & np.isin(lab, covers) & ~np.isin(lab, arms) & nd.binary_dilation(m, iterations=3)
         m = nd.binary_opening(m, iterations=1)
+        # smooth the cloth's edge along the arm: a stair-stepped edge reads as ragged
+        sm = nd.gaussian_filter(m.astype(float), 1.2) > .5
+        m = np.where(rim, sm & ~line, m)
     # small islands of bare skin left between the cloth and an arm (where a sleeve ends against the body)
     # are covered, so the edge stays clean
     skin = (lab > 0) & ~m
@@ -207,24 +213,45 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
                 edge_ = nd.binary_dilation(comp, iterations=1) & ~comp
                 if edge_.any() and ring[sl][edge_].mean() > .6:
                     m[sl] |= comp
+    # and the same for a patch cut off from its arm by the arm's own outline: judge it by its border with
+    # skin and cloth only (the outline around it doesn't count either way)
+    skin = (lab > 0) & ~m & ~ink
+    lb, n = nd.label(skin)
+    if n:
+        for i, sl in enumerate(nd.find_objects(lb), 1):
+            comp = lb[sl] == i
+            if comp.sum() < 160:
+                edge_ = nd.binary_dilation(comp, iterations=1) & ~comp & ~ink[sl]
+                touch = m[sl][edge_]
+                mine = np.isin(lab[sl][comp], covers).mean() > .5     # only a part this garment covers
+                if mine and touch.sum() >= 8 and touch.mean() > .6:
+                    m[sl] |= comp
     BAND[0] = band_px & m
-    NOLINE[0] = nd.binary_dilation(bare_arm, iterations=7) if bare_arm.any() else np.zeros_like(m)
     return m
 
 
-def under_line(lab, fr, near, start=.12, px=2):
-    """Side views: a band along the boundary between the near upper arm and the trunk, from `start` of
-    the way down the upper arm to the elbow (the armpit and below; not the shoulder)."""
+def bicep(lab, fr, near, r=40, start=.3):
+    """Side views: the near upper arm itself, a band around its shoulder-to-elbow line from `start` of the
+    way down (so the shoulder cap and the pec beside it are left out)."""
     if not near:
         return np.zeros((F, F), bool)
-    up = lab == PARTS[f'arm{near}_upper']
-    trunk = np.isin(lab, [PARTS['chest'], PARTS['belly']])
-    band = nd.binary_dilation(up, iterations=px) & nd.binary_dilation(trunk, iterations=px)
+    from bodymap import seg_dist
     sh, el = [np.array(p, float) for p in fr['a' + near][:2]]
-    u = (el - sh) / max(np.hypot(*(el - sh)), 1)
     yy, xx = np.mgrid[0:F, 0:F].astype(float)
-    along = ((xx - sh[0]) * u[0] + (yy - sh[1]) * u[1]) / max(np.hypot(*(el - sh)), 1)
-    return band & (along > start)
+    ln = max(np.hypot(*(el - sh)), 1)
+    along = ((xx - sh[0]) * (el - sh)[0] + (yy - sh[1]) * (el - sh)[1]) / ln ** 2
+    return (lab == PARTS[f'arm{near}_upper']) & (seg_dist(xx, yy, sh, el) < r) & (along > start)
+
+
+def layers(lab, near):
+    """Which layer each pixel is on, back to front: 1 the far arm, 2 the body, 3 the near arm. Views without
+    a near arm (front, back) are all one layer."""
+    lay = np.full(lab.shape, 2, np.uint8)
+    if near:
+        far = 'B' if near == 'A' else 'A'
+        for s_, v in ((far, 1), (near, 3)):
+            lay[np.isin(lab, [PARTS[f'arm{s_}_{p}'] for p in ('upper', 'fore', 'hand')])] = v
+    return lay
 
 
 def pinch_cut(lab, fr, bow, prefix='arm'):
@@ -265,8 +292,10 @@ def pinch_cut(lab, fr, bow, prefix='arm'):
     return cut
 
 
-def paint(mask, body, recipe, lab=None, band=None, noline=None, far=None, under=None):
-    """Flat cloth, lit by the body's own shading, with an ink outline."""
+def paint(mask, body, recipe, lab=None, band=None, layer=None, joint=None, nearup=None):
+    """Flat cloth, lit by the body's own shading, with an ink outline. Painted as layers, back to front (far
+    arm, body, near arm: see layers()): each layer's edge is drawn where it is in front of something, so the
+    body's edge runs over the far arm, and the near arm's sleeve keeps its edge over the body."""
     col = np.array([int(recipe['colour'][i:i + 2], 16) for i in (1, 3, 5)], float)
     # light and shadow come from the body, but not its drawn lines (abs, the briefs' edge), which would
     # show through the cloth: lines are filled from the skin beside them, then softened
@@ -284,22 +313,53 @@ def paint(mask, body, recipe, lab=None, band=None, noline=None, far=None, under=
             ok = todo & (den > 1e-3)
             fill[ok] = num[ok] / den[ok]; todo &= ~ok
         lum = np.where(lines, fill, lum)
+    lum_fine = lum
     lum = nd.gaussian_filter(lum, recipe.get('soften', 3))
+    ns = recipe.get('near_sleeve', {})
+    if nearup is not None and (nearup & mask).any():
+        # the near arm's sleeve keeps more of the muscle's light and shadow than the rest of the cloth,
+        # so the bicep reads through it (blended in softly at the sleeve's edges)
+        w_ = nd.gaussian_filter((nearup & mask).astype(float), 4)
+        lum = lum * (1 - w_) + nd.gaussian_filter(lum_fine, ns.get('soften', 2.5)) * w_
     k = recipe.get('shade', .55)
     light = np.clip(lum / max(np.percentile(lum[mask], 70) if mask.any() else 1, 1), 0, 1.25)
     rgb = col * (1 - k + k * light)[..., None]
     ow = recipe.get('outline', 3)
-    edge = mask & ~nd.binary_erosion(mask, iterations=ow)
-    if noline is not None:
-        # beside a bare arm: where the arm's own drawn outline runs along the cloth, that line is the edge;
-        # where it doesn't (the art had no line there), draw a thin crisp one so the arm stays sharp
-        lines_out = (body[..., :3].astype(int).sum(2) < 200) & ~mask & (body[..., 3] > 127)
-        has_line = nd.binary_dilation(lines_out, iterations=2)
-        beside = edge & noline
-        thin = beside & ~nd.binary_erosion(mask, iterations=2) & ~has_line
-        rgb[beside & ~thin] *= .8
-        rgb[thin] = (24, 18, 18)
-        edge &= ~noline
+    if layer is None:
+        layer = np.full(mask.shape, 2, np.uint8)
+    arm = np.isin(lab, [PARTS[f'arm{s_}_{p}'] for s_ in 'AB' for p in ('upper', 'fore', 'hand')]) if lab is not None \
+        else np.zeros(mask.shape, bool)
+    edge = np.zeros(mask.shape, bool); noline = np.zeros(mask.shape, bool); front_of = np.zeros(mask.shape, bool)
+    for L in (1, 2, 3):
+        P = mask & (layer == L)
+        if not P.any():
+            continue
+        bare_front = ~mask & arm & (layer >= L)          # a bare arm on this layer or in front of it
+        behind = (mask & (layer < L)) | (~mask & arm & (layer < L))   # cloth or a bare arm further back
+        edge |= P & nd.binary_dilation(~mask | behind, iterations=ow)
+        noline |= P & nd.binary_dilation(bare_front, iterations=7)
+        front_of |= P & nd.binary_dilation(behind, iterations=ow)
+    # beside a bare arm in front of the cloth: where the arm's own drawn outline runs along the cloth, that
+    # line is the edge; where it doesn't (the art had no line there), draw a thin crisp one so the arm stays sharp
+    lines_out = (body[..., :3].astype(int).sum(2) < 200) & ~mask & (body[..., 3] > 127)
+    has_line = nd.binary_dilation(lines_out, iterations=2)
+    beside = edge & noline & ~front_of
+    thin = beside & ~nd.binary_erosion(mask, iterations=2) & ~has_line
+    rgb[beside & ~thin] *= .8
+    rgb[thin] = (24, 18, 18)
+    edge &= ~beside
+    # the near arm's sleeve over the body: a fold along its edge, except at the shoulder where it joins
+    # (a hard line there reads as a seam cutting the shoulder off)
+    near_over = mask & (layer == 3) & nd.binary_dilation(mask & (layer == 2), iterations=2)
+    if joint is not None:
+        near_over &= ~joint
+    edge &= ~(mask & (layer == 3) & nd.binary_dilation(mask & (layer < 3), iterations=ow))
+    fold = nd.gaussian_filter((near_over & nd.binary_erosion(mask, iterations=ow)).astype(float), 1.2)
+    fold = np.clip(fold / max(fold.max(), 1e-6) * 1.6, 0, 1)
+    ns_ = recipe.get('near_sleeve', {})
+    rgb *= (1 - (1 - ns_.get('strength', .5)) * fold * mask)[..., None]
+    # the far arm's cloth sits behind the body: a shade darker
+    rgb[mask & (layer == 1)] *= recipe.get('far_shade', .85)
     rgb[edge] = (24, 18, 18)
     if band is not None and band.any():
         rgb[band & mask] *= recipe.get('collar', {}).get('band_shade', .8)
@@ -319,23 +379,12 @@ def paint(mask, body, recipe, lab=None, band=None, noline=None, far=None, under=
         soft = nd.gaussian_filter(edge2.astype(float), recipe.get("seam_blur", 1.5))
         k_ = recipe.get('seam_strength', .22)
         rgb *= (1 - k_ * np.clip(soft / max(soft.max(), 1e-6), 0, 1))[..., None] * mask[..., None] + (~mask)[..., None]
-    if far is not None and (far & mask).any():
-        # the far arm's sleeve sits behind the body: a shade darker, and the body's own edge (an ink line)
-        # runs over it, so the near arm is the one that reads as in front
-        fs = recipe.get('far_sleeve', {})
-        fm = far & mask
-        rgb[fm] *= fs.get('shade', .82)
-        front = mask & ~far
-        rgb[fm & nd.binary_dilation(front, iterations=fs.get('line', ow))] = (24, 18, 18)
-    if under is not None and (under & mask).any():
-        # the near arm's underside against the chest, drawn through the cloth as a dark fold,
-        # so a sleeve crossing the chest stays in front (only below the armpit: the shoulder stays smooth)
-        ns = recipe.get('near_sleeve', {})
-        inside = nd.binary_erosion(mask, iterations=ow)
-        # the arm's edge itself (it follows the art's line), as a narrow feathered shadow
-        fold = nd.gaussian_filter((under & inside).astype(float), ns.get('blur', 1.2))
-        fold = np.clip(fold / max(fold.max(), 1e-6) * 1.6, 0, 1)
-        rgb *= (1 - (1 - ns.get('strength', .5)) * fold * mask)[..., None]
+    if nearup is not None and (nearup & mask).any() and ns.get('lines', .7) < 1:
+        # and the bicep's own drawn lines, carried through as soft folds (like the thumbs on the gloves)
+        ink_ = (body[..., :3].astype(int).sum(2) < 260) & (body[..., 3] > 127)
+        inl = ink_ & nd.binary_erosion(nearup & mask, iterations=ow + 2)
+        k2 = np.clip(nd.gaussian_filter(inl.astype(float), .8) * 2, 0, 1)
+        rgb *= (1 - (1 - ns.get('lines', .7)) * k2)[..., None]
     keep = recipe.get('keep_lines')
     if keep:
         # carry the body's own drawn lines through the cloth (a thumb, the knuckles), as a darker shade of
@@ -358,24 +407,26 @@ def build(path):
     for d in ('right', 'down', 'up'):
         lab, ink, br = maps(d)
         body = np.asarray(Image.open(BASE.format(d)).convert('RGBA'))
-        masks, bands, nols, fars, unders = [], [], [], [], []
+        masks, bands, lays, joints, nups = [], [], [], [], []
         near = json.load(open(os.path.join(MAPS, 'parts.json'))).get('near', {}).get(d, [None] * 5)
+        yy, xx = np.mgrid[0:F, 0:F]
         for f in range(5):
             sl = slice(f * F, (f + 1) * F)
             masks.append(frame_mask(lab[:, sl], ink[:, sl], br[:, sl], L[d][f], recipe, d not in SIDE, d))
-            bands.append(BAND[0]); nols.append(NOLINE[0])
-            far = ('B' if near[f] == 'A' else 'A') if near[f] else None
-            fars.append(lab[:, sl] == PARTS[f'arm{far}_upper'] if far else np.zeros((F, F), bool))
-            unders.append(under_line(lab[:, sl], L[d][f], near[f]))
-        m = np.hstack(masks); bd = np.hstack(bands); nl = np.hstack(nols); fa = np.hstack(fars); un = np.hstack(unders)
+            bands.append(BAND[0])
+            lays.append(layers(lab[:, sl], near[f]))
+            sh = L[d][f]['a' + near[f]][0] if near[f] else (-999, -999)
+            joints.append(np.hypot(xx - sh[0], yy - sh[1]) < recipe.get('joint_px', 60))
+            nups.append(bicep(lab[:, sl], L[d][f], near[f]))
+        m = np.hstack(masks); bd = np.hstack(bands); ly = np.hstack(lays); jt = np.hstack(joints); nu = np.hstack(nups)
         result[d] = m
         Image.fromarray((m * 255).astype(np.uint8)).save(os.path.join(out, f'{d}_mask.png'))
-        Image.fromarray(paint(m, body, recipe, lab, bd, nl, fa, un)).save(os.path.join(out, f'{d}_overlay.png'))
+        Image.fromarray(paint(m, body, recipe, lab, bd, ly, jt, nu)).save(os.path.join(out, f'{d}_overlay.png'))
         if d == 'right':
             lm_, lb_ = mirror(m), mirror(body)
             result['left'] = lm_
             Image.fromarray((lm_ * 255).astype(np.uint8)).save(os.path.join(out, 'left_mask.png'))
-            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd), mirror(nl), mirror(fa), mirror(un))).save(os.path.join(out, 'left_overlay.png'))
+            Image.fromarray(paint(lm_, lb_, recipe, mirror(lab), mirror(bd), mirror(ly), mirror(jt), mirror(nu))).save(os.path.join(out, 'left_overlay.png'))
     return result
 
 
