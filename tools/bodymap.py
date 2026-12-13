@@ -300,6 +300,12 @@ def label_frame(rgba, fr, near, kit):
         tip = pts[3] if len(pts) > 3 else pts[2] + (pts[2] - pts[1]) * .5
         core |= (seg_dist(xx_, yy_, pts[2], tip) < 24) & (full == PARTS[f'arm{s_}_hand'])
     full[briefs & ~core] = PARTS['pelvis']
+    # every drawn pixel gets a part: any the growth didn't reach take the label of the nearest labelled pixel
+    drawn = rgba[..., 3] > 127
+    gap = drawn & (full == 0)
+    if gap.any() and (full > 0).any():
+        idx = nd.distance_transform_edt(full == 0, return_distances=False, return_indices=True)
+        full[gap] = full[idx[0][gap], idx[1][gap]]
     return full, ink, briefs
 
 

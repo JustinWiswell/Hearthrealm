@@ -10,6 +10,10 @@ Recipe fields
   cuffs    {"side": {"up": px, "bow": px}, "front": {...}}  the hem at each ankle: cut square
            across the shin, `up` px above the ankle landmark, curving `bow` px at the middle
   sleeves  {"at": 0-1, "bow": px}  sleeves end that far from shoulder to elbow, on a curved hem
+  boot_top {"side": {"up": px, "bow": px}, "front": ...}  boots: each leg keeps only what's below a line
+           `up` px above its ankle, square across the shin (level in front/back views)
+  smooth   px: blur the outline (no toes showing through)
+  sole     {"px": px, "shade": 0-1}: a darker band along the bottom edge
   hem      {"below_briefs_top": px, "bow": px, "level": 0-1}  a shirt or tunic's lower edge, curved; level flattens the hips' tilt
   seams    {"group": [parts], ...}  a soft fold where covered groups meet (a sleeve over the chest)
   collar   {"width": px, "depth": px, "raise": px, "shift": px, "band": px}  a curved neckline below the
@@ -179,6 +183,22 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
             m &= ~mine | hem_keep(fr, leg, cf['up'], cf['bow'], front_view)
         knee_y = max(fr['lA'][1][1], fr['lB'][1][1])
         m &= ~((lab > 0) & (lab < 10) & (yy > knee_y))   # nothing from the trunk below the knees
+    top = recipe.get('boot_top')
+    if top:
+        bt = top['front' if front_view else 'side']
+        # boots: each leg keeps only what's below its own top line, square across the shin (level in front/back)
+        yy, xx = np.mgrid[0:F, 0:F].astype(float)
+        from bodymap import seg_dist
+        dist = {g: np.minimum(seg_dist(xx, yy, *fr['l' + g][1:3]), seg_dist(xx, yy, *fr['l' + g][2:4])) for g in 'AB'}
+        legpx = lab >= 30
+        for leg, other in (('A', 'B'), ('B', 'A')):
+            mine = legpx & (dist[leg] <= dist[other])
+            m &= ~mine | ~hem_keep(fr, leg, bt['up'], -bt.get('bow', 6), front_view)
+    sm = pick(recipe.get('smooth', 0))
+    if sm:
+        # a smooth outline (no toes): blur the shape and keep what stays solid, without growing past the body
+        body_ = lab > 0
+        m = (nd.gaussian_filter(m.astype(float), sm) > .5) & (m | nd.binary_dilation(m, iterations=2) & body_)
     # the cloth sits a hair proud of the skin: grow it into the empty background only
     bulge = pick(recipe.get('bulge', 0))
     if bulge:
@@ -412,6 +432,23 @@ def paint(mask, body, recipe, lab=None, band=None, layer=None, joint=None, nearu
         inl = ink_ & nd.binary_erosion(nearup & mask, iterations=ow + 2)
         k2 = np.clip(nd.gaussian_filter(inl.astype(float), .8) * 2, 0, 1)
         rgb *= (1 - (1 - ns.get('lines', .7)) * k2)[..., None]
+    if recipe.get('leg_seam') and lab is not None:
+        # where one leg's garment meets the other's (a boot crossing in front of the other), an outline between them
+        la = np.isin(lab, [PARTS['legA_thigh'], PARTS['legA_shin'], PARTS['legA_foot']])
+        lb_ = np.isin(lab, [PARTS['legB_thigh'], PARTS['legB_shin'], PARTS['legB_foot']])
+        # each leg's area smoothed first, so the line runs clean rather than along the body map's ragged edge
+        sa = nd.gaussian_filter((la & mask).astype(float), 3); sb = nd.gaussian_filter((lb_ & mask).astype(float), 3)
+        side = sa > sb
+        seam_ = mask & (side ^ nd.binary_erosion(side, iterations=2)) & (sb > .15) & (sa > .15)
+        seam_ = nd.binary_dilation(seam_, iterations=1) & nd.binary_erosion(mask, iterations=ow)
+        rgb[seam_] = (24, 18, 18)
+    sole = recipe.get('sole')
+    if sole:
+        # a darker sole along the bottom edge (where the boot meets the ground)
+        below = np.zeros_like(mask); px = sole.get('px', 8)
+        below[:-px] = mask[px:]
+        so = mask & ~below & ~edge
+        rgb[so] *= sole.get('shade', .55)
     keep = recipe.get('keep_lines')
     if keep:
         # carry the body's own drawn lines through the cloth (a thumb, the knuckles), as a darker shade of

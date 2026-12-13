@@ -55,3 +55,7 @@ Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sl
 **Collar band.** `collar.band` is the neckband's depth in px; `collar.rib` (`highlight`, `line`) draws it as a sewn band, with a soft highlight under its top edge and a thin dark line along its bottom edge. `collar.reach` (x the neckline's width, default 1.8) is how far past the scoop the neckline sets the edge; wide enough that the switch to the body's own edge happens off the shoulders.
 
 **Lines inside cloth.** `keep_lines` carries the body's drawn lines through the cloth as folds. The gloves use it (thumbs, knuckles); the trousers don't, so the briefs' edges and muscle lines don't show through them.
+
+**Boots** (`items/boots.json`). `boot_top` cuts each leg partway up its shin (`up` px above the ankle, square across the shin in side views, level in front and back views). `smooth` blurs the outline so the toes don't show, `sole` darkens a band along the bottom edge, and `leg_seam` draws an outline where one leg's boot meets the other's (a boot crossing in front of the other). They're drawn over the trousers, so the trouser legs read as tucked in. The check for boots requires everything below the boot top to be covered (15 px of slack for the smoothed edge), from the leg points rather than foot labels, since the body map often labels the foot as shin.
+
+**Unlabelled pixels.** Any drawn pixel the body map's growth doesn't reach takes the label of its nearest labelled neighbour (only walk 4's Gemini legs had any: 854 px).

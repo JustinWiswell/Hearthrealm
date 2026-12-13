@@ -1,0 +1,37 @@
+{
+  "name": "boots",
+  "slot": "boots",
+  "layer": 10.1,
+  "covers": [
+    "legA_shin",
+    "legA_foot",
+    "legB_shin",
+    "legB_foot"
+  ],
+  "boot_top": {
+    "side": {
+      "up": 100,
+      "bow": 6
+    },
+    "front": {
+      "up": 100,
+      "bow": 6
+    }
+  },
+  "smooth": {
+    "side": 4,
+    "front": 3
+  },
+  "bulge": {
+    "side": 2,
+    "front": 2
+  },
+  "colour": "#5b3b24",
+  "shade": 0.6,
+  "outline": 3,
+  "sole": {
+    "px": 9,
+    "shade": 0.5
+  },
+  "leg_seam": true
+}

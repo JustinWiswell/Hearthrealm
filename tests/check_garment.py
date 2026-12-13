@@ -4,7 +4,7 @@ For every frame it counts:
   briefs   cream briefs left showing (should be 0 for anything worn on the hips, unless "hides_briefs": false)
   gaps     patches of skin enclosed by the cloth: slivers and pinholes (should be 0)
   hands    cloth drawn over a hand or forearm (should be 0)
-  bare     for garments with no cuts (gloves): any of the parts it covers left showing
+  bare     for garments with no cuts (gloves): any of the parts it covers left showing; for boots, any of the feet
   fists    cloth on the reviewed reference map of forearms and fists (art/reference/arms). That
            map is frozen, so a later change to the body map that loses a fist still gets caught.
            False alarms a person has checked can be listed in tests/check_exceptions.json
@@ -50,13 +50,31 @@ for d in ('right', 'left', 'down', 'up'):
         if not worn_on_arms:                          # gloves and bracers are meant to be on the arms
             found['hands'] = m & np.isin(L, ARMS) & ~nd.binary_dilation(ink, iterations=2)   # skin, not the outline
         # everything the recipe says it covers is covered (cuffs and the waistband are cut on purpose)
-        if not any(recipe.get(k) for k in ('cuffs', 'waist', 'hem', 'sleeves')):
+        if not any(recipe.get(k) for k in ('cuffs', 'waist', 'hem', 'sleeves', 'boot_top')):
             want = np.isin(L, [PARTS[c] for c in recipe['covers'] if not c.endswith('_fore') or not recipe.get('cuff_at_pinch')])
             if recipe.get('cuff_at_pinch'):               # the fist must be covered up to the cuff's curved edge
                 from garment import pinch_cut
                 from landmarks import load as _load
                 LMS = LMS_CACHE.setdefault('lm', _load())
                 want &= ~pinch_cut(L, LMS[d][f], recipe['cuff_at_pinch'].get('bow', 6))
+            found['bare'] = want & ~m & ~nd.binary_dilation(ink, iterations=2)
+        elif recipe.get('boot_top'):
+            # boots are cut on purpose at their top, partway up the shin: everything below it (the foot and the
+            # lower shin, 15 px of slack for the smoothed top edge) must be covered. Uses the leg points, not the
+            # body map's foot labels (it often calls the foot shin)
+            from garment import hem_keep
+            from landmarks import load as _load
+            from bodymap import seg_dist
+            LMS = LMS_CACHE.setdefault('lm', _load())
+            fr_ = LMS[d][f]; fv = d in ('down', 'up')
+            bt = recipe['boot_top']['front' if fv else 'side']
+            yy_, xx_ = np.mgrid[0:F, 0:F].astype(float)
+            dist = {g: np.minimum(seg_dist(xx_, yy_, *fr_['l' + g][1:3]), seg_dist(xx_, yy_, *fr_['l' + g][2:4])) for g in 'AB'}
+            legpx = np.isin(L, [PARTS[c] for c in recipe['covers']])
+            want = np.zeros_like(legpx)
+            for leg, other in (('A', 'B'), ('B', 'A')):
+                mine = legpx & (dist[leg] <= dist[other])
+                want |= mine & ~hem_keep(fr_, leg, bt['up'] - 15, -bt.get('bow', 6), fv)
             found['bare'] = want & ~m & ~nd.binary_dilation(ink, iterations=2)
         # second opinion that does not move when the body map changes: the reviewed, frozen map of
         # forearms and fists in art/reference/arms. Cloth well inside it means a fist got covered.
