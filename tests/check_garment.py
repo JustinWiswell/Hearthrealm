@@ -1,7 +1,7 @@
 """Check a built garment for the mistakes we kept finding by eye.
 
 For every frame it counts:
-  briefs   cream briefs left showing (should be 0 for anything worn on the hips)
+  briefs   cream briefs left showing (should be 0 for anything worn on the hips, unless "hides_briefs": false)
   gaps     patches of skin enclosed by the cloth: slivers and pinholes (should be 0)
   hands    cloth drawn over a hand or forearm (should be 0)
   bare     for garments with no cuts (gloves): any of the parts it covers left showing
@@ -39,7 +39,9 @@ for d in ('right', 'left', 'down', 'up'):
         sl = slice(f * F, (f + 1) * F)
         m, L, B = mask[:, sl], lab[:, sl], br[:, sl]
         found = {}
-        if 'pelvis' in recipe['covers']:
+        # anything worn on the hips hides the underwear, unless the recipe says it's a top worn over trousers
+        # ("hides_briefs": false, e.g. a hip-length tunic): then the trousers' own check covers the briefs
+        if 'pelvis' in recipe['covers'] and recipe.get('hides_briefs', True):
             found['briefs'] = B & ~m
         ink = np.asarray(Image.open(os.path.join(MAPS, f'{d}_ink.png')))[:, sl] > 0
         enclosed = nd.binary_fill_holes(m) & ~m & (L > 0) & ~np.isin(L, ARMS)

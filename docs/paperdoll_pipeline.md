@@ -47,3 +47,5 @@ Recipe options so far: `covers`, `waist`, `cuffs`, `crotch_bridge`, `bulge`, `sl
 
 - Arm points in every view were re-placed on the 1024 art (see `art/reference/arms/arm_points_*.png`). Leg points are still the rougher originals; leg A/B can swap low on the legs. Gear that differs per leg (a single knee pad) will need better leg labels.
 - The gear kit's own fist outlines (drawn at 256) are too rough to check against: they missed a covered fist and raised false alarms, which is why the reference map exists.
+
+**Hems and the briefs check.** A hem's `level` (0-1) takes out that much of the hips' tilt so it hangs flatter. Anything covering the pelvis must hide the briefs on its own, unless its recipe says `"hides_briefs": false`: a top worn over trousers, like the hip-length tunic. Then the trousers' own check covers the briefs.

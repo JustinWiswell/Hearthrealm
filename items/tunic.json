@@ -17,8 +17,8 @@
   },
   "hem": {
     "below_briefs_top": {
-      "side": 95,
-      "front": 80
+      "side": 70,
+      "front": 58
     },
     "bow": 10,
     "level": 0.8
@@ -67,5 +67,6 @@
   },
   "soften": 8,
   "seam_strength": 0.14,
-  "seam_blur": 3.5
+  "seam_blur": 3.5,
+  "hides_briefs": false
 }
