@@ -383,6 +383,54 @@
     "armB_upper"
    ],
    "to": "chest"
+  },
+  {
+   "dir": "right",
+   "frame": 3,
+   "note": "walk 4: the narrow strip of lat between the body's back line and the forward bicep's back line, by the elbow, is torso",
+   "polygon": [
+    [
+     466,
+     405
+    ],
+    [
+     490,
+     405
+    ],
+    [
+     496,
+     425
+    ],
+    [
+     500,
+     440
+    ],
+    [
+     506,
+     452
+    ],
+    [
+     512,
+     462
+    ],
+    [
+     524,
+     474
+    ],
+    [
+     534,
+     486
+    ],
+    [
+     466,
+     486
+    ]
+   ],
+   "from": [
+    "armB_upper",
+    "armB_fore"
+   ],
+   "to": "belly"
   }
  ]
 }
