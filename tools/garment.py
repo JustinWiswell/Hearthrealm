@@ -10,7 +10,7 @@ Recipe fields
   cuffs    {"side": {"up": px, "bow": px}, "front": {...}}  the hem at each ankle: cut square
            across the shin, `up` px above the ankle landmark, curving `bow` px at the middle
   sleeves  {"at": 0-1, "bow": px}  sleeves end that far from shoulder to elbow, on a curved hem
-  hem      {"below_briefs_top": px, "bow": px}  a shirt or tunic's lower edge, curved
+  hem      {"below_briefs_top": px, "bow": px, "level": 0-1}  a shirt or tunic's lower edge, curved; level flattens the hips' tilt
   seams    {"group": [parts], ...}  a soft fold where covered groups meet (a sleeve over the chest)
   collar   {"width": px, "depth": px, "raise": px, "shift": px, "band": px}  a curved neckline below the
            neck base, optionally with a darker band; values can differ for side and front views
@@ -120,7 +120,9 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
         yy, xx = np.mgrid[0:F, 0:F].astype(float)
         cx, hw = (cols.min() + cols.max()) / 2, max((cols.max() - cols.min()) / 2, 40)
         dip = hem.get('bow', 8) * (1 - np.clip(((xx - cx) / (hw * 1.2)) ** 2, 0, 1))
-        line = k_ * xx + b_ + below + dip
+        # `level` (0-1) takes out that much of the hips' tilt, pivoting at the middle, so the hem hangs flatter
+        lv = hem.get('level', 0.0)
+        line = k_ * (1 - lv) * (xx - cx) + (k_ * cx + b_) + below + dip
         cut = np.isin(lab, [PARTS['belly'], PARTS['pelvis']] + [PARTS[f'leg{g}_{p}'] for g in 'AB' for p in ('thigh', 'shin', 'foot')])
         m &= ~(cut & (yy > line))
         m &= ~((lab == 0) & (yy > line))

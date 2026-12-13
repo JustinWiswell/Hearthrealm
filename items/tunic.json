@@ -17,10 +17,11 @@
   },
   "hem": {
     "below_briefs_top": {
-      "side": 112,
-      "front": 92
+      "side": 95,
+      "front": 80
     },
-    "bow": 10
+    "bow": 10,
+    "level": 0.8
   },
   "seams": {
     "sleeves": [
