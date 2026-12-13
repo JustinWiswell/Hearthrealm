@@ -1,6 +1,7 @@
 """Walk V2 (side view): new walk 3 = walk 1's lower body (briefs and legs) + walk 3's upper body (torso, head, arms).
 In walk 3 the line between the thighs is redrawn (redraw_line) so the trailing leg is in front: the far leg is the
-one stepping forward. Walk 4 = walk 2 for now (its legs still need swapping: see the commit log).
+one stepping forward. Walk 4 = walk 2's upper body (torso, head, arms, briefs) over legs drawn by Gemini from
+our pose guide (art/walk_v2/gemini/): the far leg stands, the near leg passes in front of it.
 Walks 1, 2 and idle unchanged.
 Writes art/walk_v2/base_right_5x1_1024.png (V1 stays in art/gear_kit/base_1024).
 
@@ -157,6 +158,85 @@ def redraw_line(img, erase, keep_below, curve, ink_rgb=(38, 24, 18), width=4):
     return out
 
 
+GEMINI_W4 = os.path.join(ROOT, 'art/walk_v2/gemini/3_gemini_walk4.jpg')
+
+
+def gemini_legs(path, ref):
+    """The figure from a Gemini image on magenta, keyed out and scaled/placed so its head top and feet match `ref`."""
+    import cv2
+    g = np.asarray(Image.open(path).convert('RGB')).astype(float)
+    d = np.sqrt(((g - (255, 0, 255)) ** 2).sum(2))
+    alpha = np.clip((d - 90) / 60, 0, 1)                    # soft key: jpeg edges blend into magenta
+    # take the magenta tint out of the edge pixels
+    rgb = (g - (1 - alpha[..., None]) * np.array([255, 0, 255])) / np.maximum(alpha[..., None], 1e-3)
+    rgb = np.clip(rgb, 0, 255)
+    ys, xs = np.where(alpha > .5)
+    ra = ref[..., 3] > 127; rys, rxs = np.where(ra)
+    k = (rys.max() - rys.min()) / (ys.max() - ys.min())
+    M = np.array([[k, 0, rxs.min() - xs.min() * k], [0, k, rys.min() - ys.min() * k]])
+    rgba = np.dstack([rgb, alpha * 255]).astype(np.float32)
+    out = cv2.warpAffine(rgba, M, (F, F), flags=cv2.INTER_AREA, borderValue=(0, 0, 0, 0))
+    out[..., 3] = np.where(out[..., 3] > 140, 255, 0)      # hard edges, like the base art
+    out = np.clip(out, 0, 255).astype(np.uint8)
+    # then line the hips up: shift so the front of Gemini's briefs sits on the front of ref's briefs
+    def briefs(img):
+        import scipy.ndimage as nd
+        gi = img[..., :3].astype(int)
+        c = (img[..., 3] > 127) & (gi[..., 0] > 205) & (gi[..., 1] > 185) & (gi[..., 2] > 160) & (np.abs(gi[..., 0] - gi[..., 1]) < 45)
+        lb, n = nd.label(c); z = nd.sum(c, lb, range(1, n + 1)); big = lb == (np.argmax(z) + 1)
+        return np.array(nd.center_of_mass(big))[::-1]
+    dx, dy = np.round(briefs(ref) - briefs(out)).astype(int)
+    out = np.roll(out, (dy, dx), axis=(0, 1))
+    print('gemini: scale %.4f, then shifted %+d,%+d to line up the briefs' % (k, dx, dy))
+    return out, M
+
+
+def new_walk4(sheet, labels):
+    import scipy.ndimage as nd
+    w2, l2 = sheet[:, F:2 * F], labels[:, F:2 * F]
+    gem, _ = gemini_legs(GEMINI_W4, w2)
+    legs2 = np.isin(l2, [v for k, v in PARTS.items() if k.startswith('leg')])
+    upper = (w2[..., 3] > 127) & ~legs2
+    # Gemini's legs: below the top of walk 2's briefs, wherever walk 2's upper body isn't
+    pel = l2 == PARTS['pelvis']
+    waist = np.where(pel.any(1))[0].min() + 20
+    yy = np.mgrid[0:F, 0:F][0]
+    # Gemini's own briefs (and the skin and outline just around them) stay out: only its legs are used
+    gi = gem[..., :3].astype(int)
+    cream = (gem[..., 3] > 127) & (gi[..., 0] > 205) & (gi[..., 1] > 185) & (gi[..., 2] > 160) & (np.abs(gi[..., 0] - gi[..., 1]) < 45)
+    cream = nd.binary_opening(cream, iterations=2)
+    lbc, nc = nd.label(cream)
+    if nc:
+        sizes = nd.sum(cream, lbc, range(1, nc + 1))
+        pieces = np.isin(lbc, [i + 1 for i, z in enumerate(sizes) if z >= 20])   # front and back of the briefs
+        cream = nd.binary_fill_holes(nd.binary_dilation(pieces, iterations=10))
+    # around the briefs, walk 2's own pixels (its briefs and buttock stay whole); Gemini's legs start below
+    upper |= (w2[..., 3] > 127) & cream & ~nd.binary_dilation(legs2 & ~cream, iterations=0)
+    lower = (gem[..., 3] > 127) & ~upper & (yy > waist) & ~cream
+    # near the briefs, walk 2's silhouette is the edge: Gemini's hips sit a little further back
+    lower &= ~((yy < waist + 95) & ~nd.binary_dilation(w2[..., 3] > 127, iterations=2))
+    lower = nd.binary_opening(lower, iterations=2) | (lower & (yy > waist + 140))   # no thin spikes at the join
+    lbl, nl = nd.label(lower)                      # and no loose scraps
+    if nl:
+        sizes = nd.sum(lower, lbl, range(1, nl + 1))
+        lower = np.isin(lbl, [i + 1 for i, z in enumerate(sizes) if z >= 150])
+    # skin tone: match Gemini's leg colour to walk 2's legs
+    ref_px = w2[legs2 & (w2[..., :3].astype(int).sum(2) > 300)][:, :3].astype(float)
+    src_px = gem[lower & (gem[..., :3].astype(int).sum(2) > 300)][:, :3].astype(float)
+    gain = np.median(ref_px, 0) / np.maximum(np.median(src_px, 0), 1)
+    gem = gem.copy(); gem[..., :3] = np.clip(gem[..., :3] * gain, 0, 255).astype(np.uint8)
+    out = np.zeros_like(w2)
+    out[lower] = gem[lower]
+    out[upper] = w2[upper]
+    # gaps where the two meet: filled with outline colour
+    a = out[..., 3] > 127
+    band = np.abs(yy - waist) < 80
+    closed = nd.binary_closing(a, iterations=3) & band & ~a
+    out[closed] = (38, 24, 18, 255)
+    print('walk 4: skin gain', np.round(gain, 3))
+    return out
+
+
 def main():
     sheet = np.asarray(Image.open(V1).convert('RGBA'))
     labels = np.asarray(Image.open(LABELS))
@@ -175,7 +255,10 @@ def main():
     # walk 4: walk 2's legs, with the lifted leg (A) now passing in front of the standing leg (B)
     l2 = labels[:, F:2 * F]
     hip, knee, ankle, toe = lm[1]['lA']
-    frames[3] = frames[1].copy()      # (walk 4's crossing: next)
+    frames[3] = new_walk4(sheet, labels)
+    # Gemini put the standing foot ~35 px further forward than the plan; shifting the whole frame back 26 px
+    # splits that between a little foot slip and a little body shift (about 7 px each at game size)
+    frames[3] = np.roll(frames[3], -26, axis=1); frames[3][:, -26:] = 0
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(np.hstack(frames)).save(os.path.join(OUT, 'base_right_5x1_1024.png'))
     print('wrote', os.path.join(OUT, 'base_right_5x1_1024.png'))
