@@ -199,8 +199,16 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
         # the cloth stops at the arm's drawn line, and covers the torso right up to it: only the line and the
         # arm itself stay bare (stopping a pixel short left a ragged strip of skin beside the line)
         line = rim & nd.binary_dilation(ink, iterations=1) & (ink | np.isin(lab, arms))
+        # only a thin line along the arm's skin stays bare: a thick clump of drawn line (where an arm comes out
+        # from behind the body) would otherwise show as a dark strip, so the cloth covers the rest of it
+        # (only for drawn line belonging to an upper arm this garment covers: a sleeve)
+        own_arm = np.isin(lab, [PARTS[f'arm{s_}_upper'] for s_ in 'AB' if PARTS[f'arm{s_}_upper'] in covers])
+        skin_ = bare_arm & ~ink
+        thick = line & own_arm & ~nd.binary_dilation(skin_, iterations=3)
+        line &= ~thick
         m &= ~line
         m |= rim & ~line & np.isin(lab, covers) & ~np.isin(lab, arms) & nd.binary_dilation(m, iterations=3)
+        m |= thick & ~nd.binary_dilation(lab == 0, iterations=2) & nd.binary_dilation(m, iterations=3)
         m = nd.binary_opening(m, iterations=1)
         # smooth the cloth's edge along the arm: a stair-stepped edge reads as ragged
         sm = nd.gaussian_filter(m.astype(float), 1.2) > .5
