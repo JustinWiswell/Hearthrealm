@@ -124,8 +124,10 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
         lv = hem.get('level', 0.0)
         line = k_ * (1 - lv) * (xx - cx) + (k_ * cx + b_) + below + dip
         cut = np.isin(lab, [PARTS['belly'], PARTS['pelvis']] + [PARTS[f'leg{g}_{p}'] for g in 'AB' for p in ('thigh', 'shin', 'foot')])
-        m &= ~(cut & (yy > line))
-        m &= ~((lab == 0) & (yy > line))
+        below_hem = (cut | (lab == 0)) & (yy > line)
+        m &= ~below_hem
+        # nothing of the garment but a sleeve belongs below the hem: re-applied at the end, after the edge cleanups
+        hem_floor = (yy > line) & ~np.isin(lab, [PARTS['armA_upper'], PARTS['armB_upper']])
     cp = recipe.get('cuff_at_pinch')
     if cp:
         m &= ~pinch_cut(lab, fr, cp.get('bow', 6), cp.get('parts', 'arm'))
@@ -229,6 +231,10 @@ def frame_mask(lab, ink, briefs, fr, recipe, front_view, d=None):
                 if mine and touch.sum() >= 8 and touch.mean() > .6:
                     m[sl] |= comp
     BAND[0] = band_px & m
+    if hem and briefs.any():
+        # the edge cleanups above can add a few pixels back beside an arm: the hem stays where it was cut
+        m &= ~hem_floor
+        m = nd.binary_opening(m, iterations=3) | (m & ~nd.binary_dilation(hem_floor, iterations=6))   # no thin tails along it
     return m
 
 
