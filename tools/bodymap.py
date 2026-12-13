@@ -31,6 +31,8 @@ from landmarks import load, FRAMES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = os.path.join(ROOT, 'art', 'gear_kit', 'base_1024', 'base_{}_5x1_1024.png')
+# the side view uses walk V2 (tools/walk_v2.py); front and back are still V1
+BASE_BY_DIR = {'right': os.path.join(ROOT, 'art', 'walk_v2', 'base_right_5x1_1024.png')}
 OUT = os.path.join(ROOT, 'build', 'bodymap')
 F = 1024
 
@@ -48,9 +50,9 @@ GROUP = lambda lab: lab // 10 if lab >= 10 else 0   # 0 trunk/head, 1 armA, 2 ar
 # Which arm is nearer the viewer, per frame (walk 1-4, idle). Side views: the near arm's shoulder and
 # upper arm are drawn over the trunk; the far arm sits behind the body, its upper arm seen only where
 # it sticks out past the back or chest. Arm A (the arm toward the back of the body) is near in walk 1,
-# walk 2 and idle; in walks 3 and 4 the art swaps and arm B, swinging forward, crosses the chest.
+# walk 2, walk 4 and idle; in walk 3 arm B, swinging forward, crosses the chest (walk V2).
 # Front/back views have no overlap worth ranking.
-NEAR = {'right': ['A', 'A', 'B', 'B', 'A'], 'left': ['A', 'A', 'B', 'B', 'A'],
+NEAR = {'right': ['A', 'A', 'B', 'A', 'A'], 'left': ['A', 'A', 'B', 'A', 'A'],
         'down': [None] * 5, 'up': [None] * 5}
 FAR_SEED_GAP = 100   # far upper-arm seeds only where they stick out this far from the trunk's axis
 SIDE = {'right', 'left'}
@@ -303,7 +305,7 @@ def build(dirs=('right', 'down', 'up')):
     os.makedirs(OUT, exist_ok=True)
     L = load()
     for d in dirs:
-        sheet = np.asarray(Image.open(BASE.format(d)).convert('RGBA'))
+        sheet = np.asarray(Image.open(BASE_BY_DIR.get(d, BASE.format(d))).convert('RGBA'))
         labs, inks, brs = [], [], []
         kit = kit_masks(d)
         for f in range(5):
@@ -312,7 +314,7 @@ def build(dirs=('right', 'down', 'up')):
             labs.append(lab); inks.append(ink); brs.append(br)
         lab, ink, br = np.hstack(labs), np.hstack(inks), np.hstack(brs)
         BRIEFS_NOW[d] = br
-        apply_fixes(d, lab)
+        apply_fixes(d, lab, sheet)
         save(d, lab, ink, br, sheet)
         if d == 'right':                              # left is the mirror of right
             save('left', mirror(lab),
@@ -324,12 +326,14 @@ def build(dirs=('right', 'down', 'up')):
 BRIEFS_NOW = {}
 
 
-def apply_fixes(d, lab):
-    """Apply the reviewed hand corrections in tools/bodymap_fixes.json."""
+def apply_fixes(d, lab, sheet=None):
+    """Apply the reviewed corrections in tools/bodymap_fixes.json: polygons relabelled ("polygon", "from", "to"),
+    then labels copied from another frame where the art is the same pixels moved ("copy_from": frame, "dx", "dy",
+    "parts"): used where a frame reuses another frame's upper body (walk V2's walk 4 is walk 2's, moved back)."""
     from PIL import ImageDraw
     fixes = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bodymap_fixes.json')))['fixes']
     for fx in fixes:
-        if fx['dir'] != d:
+        if fx['dir'] != d or 'copy_from' in fx:
             continue
         poly = Image.new('L', (F, F), 0)
         ImageDraw.Draw(poly).polygon([tuple(p) for p in fx['polygon']], fill=1)
@@ -339,6 +343,16 @@ def apply_fixes(d, lab):
         if fx.get('skip_briefs'):                     # leave the briefs themselves alone
             hit &= ~BRIEFS_NOW[d][:, fx['frame'] * F:(fx['frame'] + 1) * F]
         sl[hit] = PARTS[fx['to']]
+    for fx in fixes:
+        if fx['dir'] != d or 'copy_from' not in fx or sheet is None:
+            continue
+        f, g = fx['frame'], fx['copy_from']; dx, dy = fx.get('dx', 0), fx.get('dy', 0)
+        src_lab = np.roll(lab[:, g * F:(g + 1) * F], (dy, dx), axis=(0, 1))
+        src_px = np.roll(sheet[:, g * F:(g + 1) * F], (dy, dx), axis=(0, 1))
+        dst_px = sheet[:, f * F:(f + 1) * F]
+        same = (np.abs(src_px.astype(int) - dst_px.astype(int)).max(2) <= 2) & (dst_px[..., 3] > 127)
+        hit = same & np.isin(src_lab, [PARTS[n] for n in fx['parts']])
+        lab[:, f * F:(f + 1) * F][hit] = src_lab[hit]
 
 
 def mirror(a):

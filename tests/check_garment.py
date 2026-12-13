@@ -18,7 +18,7 @@ from PIL import Image
 from scipy import ndimage as nd
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
-from bodymap import PARTS, F, BASE, OUT as MAPS
+from bodymap import PARTS, F, BASE, BASE_BY_DIR, OUT as MAPS
 
 item = sys.argv[1]
 recipe = json.load(open(os.path.join(ROOT, 'items', item + '.json')))
@@ -82,7 +82,7 @@ for d in ('right', 'left', 'down', 'up'):
                 msgs.append(f'{k}: {len(big)} patch(es), {sum(big)} px')
                 ys, xs = np.where(np.isin(lb, [i + 1 for i, v in enumerate(sizes) if v >= MIN[k]]))
                 cy, cx = int(ys.mean()), int(xs.mean())
-                bodyim = Image.open(BASE.format(d) if d != 'left' else BASE.format('right')).convert('RGBA')
+                bodyim = Image.open(BASE_BY_DIR.get('right' if d == 'left' else d, BASE.format('right' if d == 'left' else d))).convert('RGBA')
                 if d == 'left':
                     bodyim = Image.fromarray(np.concatenate([np.asarray(bodyim)[:, i * F:(i + 1) * F][:, ::-1] for i in range(5)], 1))
                 im = Image.new('RGBA', (F, F), (106, 138, 74, 255)); im.alpha_composite(bodyim.crop((f * F, 0, (f + 1) * F, F)))

@@ -1,6 +1,6 @@
 # Hearthrealm — Walk Cycle Spec
 
-Reference for the player character's walk and idle animation on the **1024 paper-doll master (V1)**, the primary body in the game. Use it when painting gear, generating art, or wiring animation code.
+Reference for the player character's walk and idle animation on the **1024 paper-doll master**, the primary body in the game. The side view uses **walk V2** (`art/walk_v2/`, built by `tools/walk_v2.py`): walk 1, walk 2 and idle are V1's; walk 3 is walk 1's legs under V1 walk 3's upper body, with the trailing leg in front; walk 4 is walk 2's upper body (moved back 26 px) over legs drawn by Gemini, the near leg passing in front of the standing far leg. Each leg takes its own step, and at the matching walk speed (189 art px per frame, about 309 px/s in game) the planted feet stay within about 25 art px of still. V1's side frames stay in `art/gear_kit/base_1024/`. Use it when painting gear, generating art, or wiring animation code.
 
 ## At a glance
 
@@ -75,8 +75,8 @@ The arm points in every view were re-placed on the 1024 art in December 2026: th
 # right
 walk_01: head 560,96 544,224; torso 532,248 496,528; aA 455,310 377,475 370,542 370,605; aB 535,320 570,460 660,470 725,480; lA 480,560 400,752 288,880 392,960; lB 544,560 608,768 652,920 800,872
 walk_02: head 588,96 584,228; torso 560,248 548,520; aA 475,310 470,485 510,540 550,605; aB 617,315 617,470 630,520 645,550; lA 568,568 600,728 424,820 472,904; lB 580,560 528,748 504,900 600,968
-walk_03: head 584,96 580,224; torso 556,248 540,520; aA 455,320 400,455 377,520 377,575; aB 530,335 580,470 675,495 730,500; lA 520,560 440,736 392,928 448,976; lB 584,560 676,708 544,828 628,892
-walk_04: head 584,96 580,224; torso 544,248 528,520; aA 470,325 425,460 425,535 425,590; aB 508,325 552,462 675,520 715,532; lA 528,568 488,728 352,800 368,944; lB 560,560 600,760 580,928 712,960
+walk_03: head 584,96 580,224; torso 556,248 540,520; aA 455,320 400,455 377,520 377,575; aB 530,335 580,470 675,495 730,500; lA 480,560 400,752 288,880 392,960; lB 544,560 608,768 652,920 800,872
+walk_04: head 562,96 558,228; torso 534,248 522,520; aA 449,310 444,485 484,540 524,605; aB 591,315 591,470 604,520 619,550; lA 545,568 592,742 425,828 470,918; lB 560,560 532,745 510,905 602,968
 idle_05: head 548,96 544,224; torso 512,248 504,520; aA 445,325 430,475 445,555 465,615; aB 560,340 595,460 610,545 617,600; lA 472,560 456,744 464,928 592,968; lB 536,560 528,744 528,928 632,960
 
 # down

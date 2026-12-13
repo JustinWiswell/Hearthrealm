@@ -7,13 +7,13 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 from garment import paint, ROOT
-from bodymap import BASE, F
+from bodymap import BASE, BASE_BY_DIR, F
 
 item, ref, out = sys.argv[1], sys.argv[2], sys.argv[3]
 recipe = json.load(open(os.path.join(ROOT, 'items', item + '.json')))
 rows = []
 for d in ('right', 'down', 'up'):
-    body = np.asarray(Image.open(BASE.format(d)).convert('RGBA'))
+    body = np.asarray(Image.open(BASE_BY_DIR.get(d, BASE.format(d))).convert('RGBA'))
     new = np.asarray(Image.open(os.path.join(ROOT, 'build', 'items', item, f'{d}_mask.png'))) > 127
     old = np.asarray(Image.open(ref.format(d=d)).convert('RGBA'))[..., 3] > 127
     for m in (old, new):

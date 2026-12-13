@@ -315,125 +315,6 @@
   },
   {
    "dir": "right",
-   "frame": 3,
-   "note": "walk 4: the pec and the strip of abs in front of the forward bicep's front line are torso, not arm",
-   "polygon": [
-    [
-     567,
-     300
-    ],
-    [
-     562,
-     320
-    ],
-    [
-     561,
-     330
-    ],
-    [
-     565,
-     340
-    ],
-    [
-     569,
-     350
-    ],
-    [
-     571,
-     360
-    ],
-    [
-     575,
-     370
-    ],
-    [
-     575,
-     380
-    ],
-    [
-     573,
-     390
-    ],
-    [
-     571,
-     400
-    ],
-    [
-     569,
-     410
-    ],
-    [
-     579,
-     420
-    ],
-    [
-     600,
-     425
-    ],
-    [
-     660,
-     425
-    ],
-    [
-     660,
-     290
-    ]
-   ],
-   "from": [
-    "armB_upper"
-   ],
-   "to": "chest"
-  },
-  {
-   "dir": "right",
-   "frame": 3,
-   "note": "walk 4: the narrow strip of lat between the body's back line and the forward bicep's back line, by the elbow, is torso",
-   "polygon": [
-    [
-     466,
-     405
-    ],
-    [
-     490,
-     405
-    ],
-    [
-     496,
-     425
-    ],
-    [
-     500,
-     440
-    ],
-    [
-     506,
-     452
-    ],
-    [
-     512,
-     462
-    ],
-    [
-     524,
-     474
-    ],
-    [
-     534,
-     486
-    ],
-    [
-     466,
-     486
-    ]
-   ],
-   "from": [
-    "armB_upper",
-    "armB_fore"
-   ],
-   "to": "belly"
-  },
-  {
-   "dir": "right",
    "frame": 4,
    "note": "idle: the far arm's upper arm shows past the front of the torso just above the elbow; it is arm, not chest",
    "polygon": [
@@ -467,6 +348,27 @@
     "belly"
    ],
    "to": "armB_upper"
+  },
+  {
+   "dir": "right",
+   "frame": 3,
+   "copy_from": 1,
+   "dx": -26,
+   "dy": 0,
+   "parts": [
+    "head",
+    "neck",
+    "chest",
+    "belly",
+    "pelvis",
+    "armA_upper",
+    "armA_fore",
+    "armA_hand",
+    "armB_upper",
+    "armB_fore",
+    "armB_hand"
+   ],
+   "note": "walk 4 (V2) is walk 2's upper body moved back 26 px over new legs: those pixels take walk 2's reviewed labels"
   }
  ]
 }

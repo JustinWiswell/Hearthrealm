@@ -33,7 +33,7 @@ from scipy import ndimage as nd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from landmarks import load
-from bodymap import PARTS, F, BASE, OUT as MAPS, mirror
+from bodymap import PARTS, F, BASE, BASE_BY_DIR, OUT as MAPS, mirror
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIRS = ('right', 'down', 'up', 'left')
@@ -422,7 +422,7 @@ def build(path):
     result = {}
     for d in ('right', 'down', 'up'):
         lab, ink, br = maps(d)
-        body = np.asarray(Image.open(BASE.format(d)).convert('RGBA'))
+        body = np.asarray(Image.open(BASE_BY_DIR.get(d, BASE.format(d))).convert('RGBA'))
         masks, bands, lays, joints, nups = [], [], [], [], []
         near = json.load(open(os.path.join(MAPS, 'parts.json'))).get('near', {}).get(d, [None] * 5)
         yy, xx = np.mgrid[0:F, 0:F]
